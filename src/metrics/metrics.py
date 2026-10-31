@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import contextlib
 import logging
 from pathlib import Path
 from typing import Any
@@ -698,68 +697,56 @@ def get_playcount_by_day(
     *,
     db_path: str | Path | None = None,
     con: Any | None = None,
-    top_only: bool = True,
+    max_songs: int = 3,
 ) -> pd.DataFrame:
-    """Daily play counts (optionally top track per day) using DuckDB.
+    """One row per day with plays: the day's total and its most-played song(s).
 
-    - When `top_only=True`, returns exactly one row per day: the top track by plays.
+    Every day with a play is returned. The Wrapped chart used to drop each
+    day whose top song was played only once, which on a normal year hid most
+    of the calendar.
+
+    Returns:
+        Columns 'date', 'play_count' (all plays that day), 'top_play_count'
+        (plays of the day's most-played song), and 'top_songs' ("Track -
+        Artist" for up to `max_songs` songs tied at the top, comma-separated,
+        then "and N more" when more tied), ordered by date.
     """
+    columns = ["date", "play_count", "top_play_count", "top_songs"]
     if filtered_df.empty:
-        return pd.DataFrame(columns=["date", "track", "artist", "play_count"])
+        return pd.DataFrame(columns=columns)
 
-    # Require DuckDB backend
-    if con is None and db_path is None:
-        raise ValueError("get_playcount_by_day requires a DuckDB connection or db_path.")
-
-    close_conn = False
-    if con is None:
-        import duckdb  # type: ignore
-
-        con = duckdb.connect(str(db_path))
-        close_conn = True
-
-    try:
-        df = filtered_df[
-            ["ts", "master_metadata_track_name", "master_metadata_album_artist_name"]
-        ].copy()
-        rel = "df_daily_in"
-        with contextlib.suppress(Exception):
-            con.unregister(rel)
-        con.register(rel, df)
-
-        if top_only:
-            sql = f"""
-                WITH daily AS (
-                    SELECT CAST(ts AS DATE) AS date,
-                           master_metadata_track_name AS track,
-                           master_metadata_album_artist_name AS artist,
-                           COUNT(*) AS play_count
-                    FROM {rel}
-                    GROUP BY 1,2,3
-                ), ranked AS (
-                    SELECT *,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY date
-                               ORDER BY play_count DESC, track, artist
-                           ) AS rn
-                    FROM daily
-                )
-                SELECT date, track, artist, play_count
-                FROM ranked
-                WHERE rn = 1
-                ORDER BY date ASC
-            """
-        else:
-            sql = f"""
+    with duck_connection(con, db_path) as con:
+        df = filtered_df[["ts", "master_metadata_track_name", "master_metadata_album_artist_name"]]
+        rel = register_temp(con, "df_daily_in", df)
+        sql = f"""
+            WITH songs AS (
                 SELECT CAST(ts AS DATE) AS date,
-                       master_metadata_track_name AS track,
-                       master_metadata_album_artist_name AS artist,
-                       COUNT(*) AS play_count
+                       CONCAT_WS(' - ', master_metadata_track_name,
+                                 master_metadata_album_artist_name) AS song,
+                       COUNT(*) AS plays
                 FROM {rel}
-                GROUP BY 1,2,3
-                ORDER BY date ASC, play_count DESC
-            """
-        return con.execute(sql).df()
-    finally:
-        if close_conn:
-            con.close()
+                GROUP BY 1, 2
+            ), days AS (
+                SELECT date, SUM(plays) AS play_count, MAX(plays) AS top_play_count
+                FROM songs
+                GROUP BY 1
+            ), tops AS (
+                SELECT d.date, d.play_count, d.top_play_count,
+                       LIST(s.song ORDER BY s.song)
+                           FILTER (WHERE s.plays = d.top_play_count AND s.song <> '') AS tied
+                FROM days d
+                JOIN songs s ON s.date = d.date
+                GROUP BY 1, 2, 3
+            )
+            -- On a quiet day every song ties at one play, so the full list
+            -- of ties can run to dozens; name the first few and count the rest.
+            SELECT date,
+                   CAST(play_count AS BIGINT) AS play_count,
+                   CAST(top_play_count AS BIGINT) AS top_play_count,
+                   COALESCE(ARRAY_TO_STRING(LIST_SLICE(tied, 1, ?), ', '), '')
+                       || CASE WHEN LEN(tied) > ? THEN ' and ' || (LEN(tied) - ?) || ' more'
+                               ELSE '' END AS top_songs
+            FROM tops
+            ORDER BY date
+        """
+        return con.execute(sql, [max_songs] * 3).df()

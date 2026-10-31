@@ -21,54 +21,80 @@ def format_stat(value: int | float) -> str:
     return f"{value:,}"
 
 
-def create_stats_table(filtered_df: pd.DataFrame) -> html.Table:
-    """Create a Dash HTML table summarizing listening statistics.
+# What each Wrapped statistic means, shown as a tooltip on its row. The two
+# averages in particular answer different questions and need saying apart.
+STAT_HELP: dict[str, str] = {
+    "Total Listening Time": "Time actually played, summed over every counted play.",
+    "Unique Tracks": "Distinct track titles played.",
+    "Unique Artists": "Distinct primary artists played.",
+    "Average per Day": "Listening time divided by every calendar day in the range.",
+    "Average per Day Listened": "Listening time divided by the days with at least one play.",
+    "Days Listened": "Days with at least one play, out of the days in the range.",
+    "Most Active Day": "The day with the most listening time.",
+}
+
+
+def summarize_listening(filtered_df: pd.DataFrame) -> dict[str, str]:
+    """Preformatted Wrapped statistics for a set of plays.
 
     Args:
-        filtered_df (pd.DataFrame): DataFrame containing listening data
-            with the following columns:
-            - 'ms_played': milliseconds played.
-            - 'ts': timestamps of play events.
-            - 'master_metadata_track_name': track names.
-            - 'master_metadata_album_artist_name': artist names.
+        filtered_df: Plays from `get_filtered_plays`, with `ms_played`, `ts`,
+            `master_metadata_track_name` and `master_metadata_album_artist_name`.
 
     Returns:
-        html.Table: Dash HTML Table component displaying metrics and values.
+        Statistic name -> display value, in display order.
     """
-    # Sum total milliseconds played.
-    total_ms = filtered_df["ms_played"].sum()
-    # Convert milliseconds to hours.
-    total_hours = total_ms / MS_PER_HOUR
-
-    # Count unique tracks and artists.
-    unique_tracks = filtered_df["master_metadata_track_name"].nunique()
-    unique_artists = filtered_df["master_metadata_album_artist_name"].nunique()
-
-    # Count unique listening days.
-    unique_days = filtered_df["ts"].dt.date.nunique()
-
-    # Calculate average daily listening time in hours.
-    average_daily_hours = total_hours / unique_days if unique_days > 0 else 0.0
-
-    # Determine the day with the most listening time.
-    daily_ms_played = filtered_df.groupby(filtered_df["ts"].dt.date)["ms_played"].sum()
-    most_active_day = daily_ms_played.idxmax().strftime("%Y-%m-%d")
-
-    # Prepare statistics dictionary.
-    stats = {
+    total_hours = filtered_df["ms_played"].sum() / MS_PER_HOUR
+    # Two denominators, each labelled, because they answer different
+    # questions and used to be conflated: the Trends tab divided by calendar
+    # days while this divided by days with any listening, so two "average per
+    # day" figures on one dashboard disagreed.
+    dates = filtered_df["ts"].dt.date
+    active_days = dates.nunique()
+    span_days = (dates.max() - dates.min()).days + 1 if active_days else 0
+    avg_per_calendar_day = total_hours / span_days if span_days > 0 else 0.0
+    avg_per_active_day = total_hours / active_days if active_days > 0 else 0.0
+    daily_ms = filtered_df.groupby(dates)["ms_played"].sum()
+    most_active_day = daily_ms.idxmax().strftime("%Y-%m-%d") if not daily_ms.empty else "—"
+    return {
         "Total Listening Time": f"{format_stat(total_hours)} hours",
-        "Unique Tracks": format_stat(unique_tracks),
-        "Unique Artists": format_stat(unique_artists),
-        "Average Daily Listening Time": f"{format_stat(average_daily_hours)} hours",
+        "Unique Tracks": format_stat(filtered_df["master_metadata_track_name"].nunique()),
+        "Unique Artists": format_stat(filtered_df["master_metadata_album_artist_name"].nunique()),
+        "Average per Day": f"{format_stat(avg_per_calendar_day)} hours",
+        "Average per Day Listened": f"{format_stat(avg_per_active_day)} hours",
+        "Days Listened": f"{format_stat(active_days)} of {format_stat(span_days)}",
         "Most Active Day": most_active_day,
     }
 
-    # Build Dash HTML table.
+
+def create_stats_table(stats: dict[str, str]) -> html.Table:
+    """Render `summarize_listening` output as a two-column table.
+
+    Each metric's cell carries its `STAT_HELP` text as a tooltip.
+
+    Args:
+        stats: Statistic name -> display value.
+
+    Returns:
+        The table.
+    """
     return html.Table(
         [
             html.Thead(html.Tr([html.Th("Metric"), html.Th("Value")])),
             html.Tbody(
-                [html.Tr([html.Td(metric), html.Td(value)]) for metric, value in stats.items()]
+                [
+                    html.Tr(
+                        [
+                            html.Td(
+                                html.Abbr(metric, title=STAT_HELP[metric])
+                                if metric in STAT_HELP
+                                else metric
+                            ),
+                            html.Td(value),
+                        ]
+                    )
+                    for metric, value in stats.items()
+                ]
             ),
         ],
         className="stats-table",

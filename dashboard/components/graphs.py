@@ -1,4 +1,3 @@
-import numpy as np
 import pandas as pd
 from dash import dcc, html
 from dash.development.base_component import Component
@@ -153,57 +152,3 @@ def create_graphs_section_tab_one() -> Component:
             ),
         ]
     )
-
-
-def create_daily_top_playcount_grid(daily_playcounts: pd.DataFrame) -> pd.DataFrame:
-    """Generate a grid layout DataFrame for daily top track play counts.
-
-    Args:
-        daily_playcounts (pd.DataFrame): DataFrame with columns 'date',
-            'track', 'artist', and 'play_count'.
-
-    Returns:
-        pd.DataFrame: DataFrame with 'row', 'col', 'date', 'track', and
-            'play_count' for heatmap plotting.
-    """
-    df = daily_playcounts.copy()
-    df["date"] = pd.to_datetime(df["date"])
-
-    # Get the top track per date
-    top_per_date = (
-        df.sort_values(["date", "play_count"], ascending=[True, False])
-        .drop_duplicates("date")
-        .set_index("date")[["track", "artist", "play_count"]]
-    )
-
-    # Ensure a continuous date index
-    full_index = pd.date_range(
-        start=top_per_date.index.min(),
-        end=top_per_date.index.max(),
-        freq="D",
-    )
-    top_per_date = top_per_date.reindex(full_index)
-
-    # Fill missing values
-    top_per_date["play_count"] = top_per_date["play_count"].fillna(0).astype(int)
-    top_per_date["track"] = top_per_date["track"].fillna("")
-    top_per_date["artist"] = top_per_date["artist"].fillna("")
-
-    # Combine track and artist for display
-    top_per_date["track_artist"] = top_per_date["track"] + " - " + top_per_date["artist"]
-
-    # Create grid positions
-    total_days = len(top_per_date)
-    columns = 10
-    output = pd.DataFrame(
-        {
-            "date": full_index,
-            "track": top_per_date["track_artist"].values,
-            "play_count": top_per_date["play_count"].values,
-        }
-    )
-    output["position"] = np.arange(total_days)
-    output["row"] = output["position"] // columns
-    output["col"] = output["position"] % columns
-
-    return output[["row", "col", "date", "track", "play_count"]]

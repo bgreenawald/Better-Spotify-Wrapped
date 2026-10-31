@@ -1,13 +1,171 @@
-"""App-shell callbacks: the filter panel, the tab chrome and the theme."""
+"""App-shell callbacks: the filter panel and its summary, the URL, tab chrome and theme."""
 
 from __future__ import annotations
 
+from urllib.parse import parse_qs, urlencode
+
 import dash
-from dash import Dash, Input, Output, State
+import pandas as pd
+from dash import Dash, Input, Output, State, html
+
+TABS = ("wrapped", "trends", "social")
+
+# The global filters' defaults, restored by "Reset all filters". They match
+# the `value=` each control is created with in components/filters.py.
+FILTER_DEFAULTS = {
+    "excluded-artists-filter-dropdown": [],
+    "excluded-genres-filter-dropdown": [],
+    "excluded-albums-filter-dropdown": [],
+    "excluded-tracks-filter-dropdown": [],
+    "exclude-december": True,
+    "remove-incognito": True,
+}
 
 
-def register(app: Dash) -> None:
-    """Register the collapse toggle, tab chrome and theme callbacks."""
+def parse_url_state(search: str | None) -> dict[str, str]:
+    """Read `tab`, `user` and `year` from a query string like "?tab=trends&year=2023".
+
+    Args:
+        search: `dcc.Location.search`, with or without the leading "?".
+
+    Returns:
+        The keys present, each with its first value.
+    """
+    query = parse_qs((search or "").lstrip("?"))
+    return {k: v[0] for k, v in query.items() if k in ("tab", "user", "year") and v}
+
+
+def build_url_search(tab: str | None, user: str | None, year: object) -> str:
+    """The query string recording the current tab, user and year."""
+    state = {"tab": tab, "user": user, "year": year}
+    return "?" + urlencode({k: v for k, v in state.items() if v not in (None, "")})
+
+
+def describe_filters(
+    exclude_december: bool,
+    remove_incognito: bool,
+    artists: list[str] | None,
+    genres: list[str] | None,
+    albums: list[str] | None,
+    tracks: list[str] | None,
+) -> list:
+    """One chip per active global filter, for the always-visible summary.
+
+    Returns:
+        Chip components, or a single note that nothing is excluded.
+    """
+    chips = []
+    if exclude_december:
+        chips.append(html.Span("December excluded", className="filter-chip"))
+    if remove_incognito:
+        chips.append(html.Span("Private sessions hidden", className="filter-chip"))
+    for noun, values in (
+        ("artist", artists),
+        ("genre", genres),
+        ("album", albums),
+        ("track", tracks),
+    ):
+        if values:
+            label = f"{len(values)} {noun}{'s' if len(values) != 1 else ''} excluded"
+            chips.append(html.Span(label, className="filter-chip", title=", ".join(values)))
+    if not chips:
+        return [html.Span("No filters: every listened play counts", className="filter-none")]
+    return [html.Span("Filters:", className="filter-chips-label"), *chips]
+
+
+def describe_data(tab: str | None, wrapped, trends, social, user, year) -> str:
+    """A one-line account of what the active tab is showing."""
+    if tab == "social":
+        if not social:
+            return ""
+        if social.get("error"):
+            return str(social["error"])
+        counts = social.get("user_counts") or {}
+        if not any(counts.values()):
+            return "No plays match these filters for the selected users."
+        return "Comparing " + ", ".join(f"{u} ({n:,} plays)" for u, n in counts.items())
+    data = trends if tab == "trends" else wrapped
+    if not data or "play_count" not in data:
+        return ""
+    plays = int(data["play_count"])
+    scope = f" in {year}" if tab != "trends" and year else ""
+    if plays == 0:
+        return f"No plays match these filters for {user}{scope}."
+    return f"Showing {plays:,} plays for {user}{scope}."
+
+
+def register(app: Dash, df: pd.DataFrame) -> None:
+    """Register the collapse toggle, filter summary, URL state, tab chrome and theme.
+
+    Args:
+        app: Dash application instance.
+        df: The startup bounds frame; its `user_id`s are the users a URL may name.
+    """
+    known_users = set(df["user_id"].astype(str)) if "user_id" in df.columns else set()
+
+    @app.callback(
+        Output("active-filters", "children"),
+        Input("exclude-december", "value"),
+        Input("remove-incognito", "value"),
+        Input("excluded-artists-filter-dropdown", "value"),
+        Input("excluded-genres-filter-dropdown", "value"),
+        Input("excluded-albums-filter-dropdown", "value"),
+        Input("excluded-tracks-filter-dropdown", "value"),
+    )
+    def summarize_filters(exclude_december, remove_incognito, artists, genres, albums, tracks):
+        return describe_filters(exclude_december, remove_incognito, artists, genres, albums, tracks)
+
+    @app.callback(
+        [Output(component_id, "value") for component_id in FILTER_DEFAULTS],
+        Input("reset-all-filters", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def reset_all_filters(n_clicks):
+        if not n_clicks:
+            raise dash.exceptions.PreventUpdate
+        return list(FILTER_DEFAULTS.values())
+
+    @app.callback(
+        Output("data-status", "children"),
+        Input("main-tabs", "value"),
+        Input("tab-1-data", "data"),
+        Input("tab-2-data", "data"),
+        Input("social-data", "data"),
+        State("user-id-dropdown", "value"),
+        State("year-dropdown", "value"),
+    )
+    def announce_data(tab, wrapped, trends, social, user, year):
+        return describe_data(tab, wrapped, trends, social, user, year)
+
+    # URL state. Read once on load (pathname never changes; search is a
+    # State), then written whenever the tab, user or year changes. Reading
+    # search as an Input would make the two callbacks a cycle. The year is
+    # applied by the year dropdown's own callback (callbacks/wrapped.py),
+    # since only it knows which years the user has.
+    @app.callback(
+        Output("main-tabs", "value"),
+        Output("user-id-dropdown", "value"),
+        Input("url", "pathname"),
+        State("url", "search"),
+    )
+    def apply_url_state(_pathname, search):
+        state = parse_url_state(search)
+        tab = state.get("tab")
+        user = state.get("user")
+        return (
+            tab if tab in TABS else dash.no_update,
+            user if user in known_users else dash.no_update,
+        )
+
+    @app.callback(
+        Output("url", "search"),
+        Input("main-tabs", "value"),
+        Input("user-id-dropdown", "value"),
+        Input("year-dropdown", "value"),
+        prevent_initial_call=True,
+    )
+    def record_url_state(tab, user, year):
+        return build_url_search(tab, user, year)
 
     @app.callback(
         Output("collapse", "is_open"),

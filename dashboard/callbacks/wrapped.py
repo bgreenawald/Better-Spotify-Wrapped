@@ -13,7 +13,7 @@ from datetime import datetime
 from io import StringIO
 
 import pandas as pd
-from dash import Dash, Input, Output, State, html
+from dash import Dash, Input, Output, State
 from dash.exceptions import PreventUpdate
 
 from dashboard.callbacks.cache import (
@@ -27,9 +27,11 @@ from dashboard.callbacks.helpers import (
     register_highcharts_renderer,
     wrap_or_truncate_labels,
 )
-from dashboard.components.graphs import create_daily_top_playcount_grid
+from dashboard.callbacks.shell import parse_url_state
+from dashboard.components.stats import create_stats_table, summarize_listening
 from dashboard.conn import db_cursor
 from src.metrics.metrics import (
+    get_genre_sunburst_rows,
     get_most_played_artists,
     get_most_played_tracks,
     get_playcount_by_day,
@@ -73,17 +75,22 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         Output("year-dropdown", "value"),
         Input("user-id-dropdown", "value"),
         State("year-dropdown", "value"),
+        State("url", "search"),
     )
-    def update_year_options(user_id, current_year):
+    def update_year_options(user_id, current_year, search=None):
         """Offer only the years the selected user has plays in.
 
         The layout builds the dropdown once from every user's years, so it
         offered years in which the selected user had no plays and every chart
-        came back empty. The current year is kept when it is still valid;
-        otherwise the user's latest year is selected.
+        came back empty. A year named in the URL wins (the URL is kept in step
+        with the dropdown, so after load this is the current year); then the
+        current year if still valid; otherwise the user's latest year.
         """
         years = user_years.get(str(user_id), []) if user_id else all_years
         options = [{"label": str(year), "value": year} for year in years]
+        url_year = parse_url_state(search).get("year")
+        if url_year and url_year.isdigit() and int(url_year) in years:
+            return options, int(url_year)
         if current_year in years:
             return options, current_year
         return options, (years[-1] if years else None)
@@ -163,52 +170,23 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             else:
                 top_genres = cached_top_genres
 
-            # Build hierarchical rows for sunburst (parents + children)
-            try:
-                from src.metrics.metrics import get_genre_sunburst_rows
-
-                sb_rows = get_genre_sunburst_rows(filtered, con=con)
-            except Exception:
-                sb_rows = pd.DataFrame(columns=["parent", "child", "value"])
-
-            daily_counts = get_playcount_by_day(filtered, con=con, top_only=False)
-
-            # Stats summary (preformatted to avoid shipping large DataFrame)
-            from dashboard.components.stats import MS_PER_HOUR, format_stat
-
-            total_ms = filtered["ms_played"].sum()
-            total_hours = total_ms / MS_PER_HOUR
-            unique_tracks = filtered["master_metadata_track_name"].nunique()
-            unique_artists = filtered["master_metadata_album_artist_name"].nunique()
-            # Two denominators, each labelled, because they answer different
-            # questions and used to be conflated: the Trends tab divided by
-            # calendar days while this divided by days with any listening, so
-            # two "average per day" figures on one dashboard disagreed.
-            dates = filtered["ts"].dt.date
-            active_days = dates.nunique()
-            span_days = (dates.max() - dates.min()).days + 1 if active_days else 0
-            avg_per_calendar_day = total_hours / span_days if span_days > 0 else 0.0
-            avg_per_active_day = total_hours / active_days if active_days > 0 else 0.0
-            daily_ms = filtered.groupby(dates)["ms_played"].sum()
-            most_active_day = daily_ms.idxmax().strftime("%Y-%m-%d") if not daily_ms.empty else "—"
-            stats_summary = {
-                "Total Listening Time": f"{format_stat(total_hours)} hours",
-                "Unique Tracks": format_stat(unique_tracks),
-                "Unique Artists": format_stat(unique_artists),
-                "Average per Day": f"{format_stat(avg_per_calendar_day)} hours",
-                "Average per Day Listened": f"{format_stat(avg_per_active_day)} hours",
-                "Days Listened": f"{format_stat(active_days)} of {format_stat(span_days)}",
-                "Most Active Day": most_active_day,
-            }
+            sb_rows = get_genre_sunburst_rows(filtered, con=con)
+            # One row per day, not one per (day, song): the per-song frame was
+            # ~460k rows (21 MB of JSON) on a full history, shipped to the
+            # browser on every filter change to draw a few hundred points.
+            daily_counts = get_playcount_by_day(filtered, con=con)
 
             return {
                 "top_tracks": top_tracks.to_json(orient="split"),
                 "top_artists": top_artists.to_json(orient="split"),
-                "top_albums": top_albums.to_json(orient="split"),
+                # Only the chart's ten albums: the full frame, track lists
+                # and all, ran to ~800 KB for a busy year.
+                "top_albums": top_albums.head(10).to_json(orient="split"),
                 "top_genres": top_genres.to_json(orient="split"),
                 "top_genres_sunburst": sb_rows.to_json(orient="split"),
                 "daily_counts": daily_counts.to_json(date_format="iso", orient="split"),
-                "stats_summary": stats_summary,
+                "stats_summary": summarize_listening(filtered),
+                "play_count": len(filtered),
             }
 
     # Per-figure callbacks (Wrapped)
@@ -529,54 +507,9 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         [Input("tab-1-data", "data")],
     )
     def render_top_genres_figure(data):
-        if not data or ("top_genres" not in data and "top_genres_sunburst" not in data):
+        if not data or "top_genres_sunburst" not in data:
             return empty_chart("No genre data for this selection")
-        # Prefer precomputed hierarchical rows when available
-        if "top_genres_sunburst" in data:
-            sb = pd.read_json(StringIO(data["top_genres_sunburst"]), orient="split")
-        else:
-            # Fallback: derive rows from flat top_genres + taxonomy
-            df = pd.read_json(StringIO(data["top_genres"]), orient="split")
-            if df.empty:
-                return empty_chart("No genre data for this selection")
-            with db_cursor() as con:
-                edges = con.execute(
-                    """
-                    SELECT p.name AS parent, c.name AS child
-                    FROM genre_hierarchy gh
-                    JOIN dim_genres p ON p.genre_id = gh.parent_genre_id
-                    JOIN dim_genres c ON c.genre_id = gh.child_genre_id
-                    """
-                ).df()
-                parents = con.execute(
-                    "SELECT name FROM dim_genres WHERE level = 0 AND COALESCE(active, TRUE)"
-                ).df()
-
-            parents_set = {str(x).strip() for x in parents["name"]} if not parents.empty else set()
-            child_to_parents: dict[str, list[str]] = {}
-            if not edges.empty:
-                for _, row in edges.iterrows():
-                    child = str(row["child"]).strip()
-                    parent = str(row["parent"]).strip()
-                    child_to_parents.setdefault(child.lower(), []).append(parent)
-            rows: list[dict[str, str | int | float]] = []
-            for _, r in df.iterrows():
-                g = str(r.get("genre", "")).strip()
-                if not g:
-                    continue
-                count = int(r.get("play_count") or r.get("track_count") or 0)
-                if count <= 0:
-                    continue
-                gl = g.lower()
-                parents_for_child = child_to_parents.get(gl)
-                if parents_for_child:
-                    for p in parents_for_child:
-                        rows.append({"parent": p, "child": g, "value": count})
-                elif g in parents_set:
-                    rows.append({"parent": g, "child": f"{g} (direct)", "value": count})
-                else:
-                    rows.append({"parent": "Other", "child": g, "value": count})
-            sb = pd.DataFrame(rows)
+        sb = pd.read_json(StringIO(data["top_genres_sunburst"]), orient="split")
 
         if sb.empty:
             return empty_chart("No genre data for this selection")
@@ -602,35 +535,17 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 "name": c,
                 "value": v,
             }
-            if "top_artists" in sb.columns and pd.notna(r.get("top_artists")):
-                try:
-                    ta = r.get("top_artists")
-                    ta_str = ""
-                    if isinstance(ta, str):
-                        ta_str = ta
-                    elif isinstance(ta, list | tuple):
-                        ta_str = ", ".join([str(x) for x in ta[:5]])
-                    else:
-                        try:
-                            from collections.abc import Iterable
-
-                            if isinstance(ta, Iterable) and not isinstance(ta, str | bytes | dict):
-                                seq = list(ta)
-                                ta_str = ", ".join([str(x) for x in seq[:5]])
-                            elif ta is not None:
-                                ta_str = str(ta)
-                        except (TypeError, ValueError):
-                            pass  # Leave top_artists off this wedge.
-                    if ta_str:
-                        point["custom"] = {"top_artists": ta_str}
-                except (TypeError, ValueError, KeyError):
-                    pass  # Tooltip extra only; the wedge still renders.
+            # get_genre_sunburst_rows renders top_artists as one string.
+            top_artists = r.get("top_artists")
+            if isinstance(top_artists, str) and top_artists:
+                point["custom"] = {"top_artists": top_artists}
             data_points.append(point)
         return {
             "chart": {"height": 450},
             "title": {"text": None},
             "credits": {"enabled": False},
-            "colors": ["#1DB954", "#1ed760", "#21e065", "#5eb859", "#7dd069", "#9be082", "#b5e8a3"],
+            # No "colors" here: the clientside theme's categorical palette
+            # always replaced the seven-green list this used to send.
             "tooltip": {
                 "useHTML": True,
                 # "Tagged plays", not "Plays": an artist carrying three genre
@@ -659,14 +574,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         if not data or "stats_summary" not in data:
             return []
 
-        stats = data["stats_summary"]
-        return html.Table(
-            [
-                html.Thead(html.Tr([html.Th("Metric"), html.Th("Value")])),
-                html.Tbody([html.Tr([html.Td(k), html.Td(v)]) for k, v in stats.items()]),
-            ],
-            className="stats-table",
-        )
+        return create_stats_table(data["stats_summary"])
 
     @app.callback(
         Output("daily-song-heatmap-options", "data"),
@@ -677,209 +585,62 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         [Input("tab-1-data", "data")],
     )
     def render_daily_heatmap(data):
+        """Line of the top song's plays per day, with every day in the range.
+
+        Days with no listening plot as 0 rather than being skipped, and days
+        whose top song was played once are shown: the old version dropped
+        both, which on a typical year hid most of the calendar.
+        """
         if not data or "daily_counts" not in data:
             return empty_chart("No daily play data for this selection")
-        df = pd.read_json(StringIO(data["daily_counts"]), orient="split")
-        if df.empty:
+        days = pd.read_json(StringIO(data["daily_counts"]), orient="split")
+        if days.empty:
             return empty_chart("No daily play data for this selection")
 
-        # Convert to line chart: aggregate by date and show top song play count per day
-        # Also track all top songs (ties) for each day
-        if "date" in df.columns and "play_count" in df.columns:
-            # Get all top songs per date (all tracks with max play_count for that date)
-            if "track" in df.columns and "artist" in df.columns:
-                # Find max play_count per date
-                max_plays_per_date = df.groupby("date")["play_count"].max().reset_index()
-                max_plays_per_date.columns = ["date", "max_play_count"]
-
-                # Merge to find all songs with max play_count for each date
-                df_with_max = df.merge(max_plays_per_date, on="date", how="left")
-                top_songs_df = df_with_max[
-                    df_with_max["play_count"] == df_with_max["max_play_count"]
-                ].copy()
-
-                # Create track-artist pairs, handling NaN values
-                def format_track_artist(row):
-                    track = str(row["track"]) if pd.notna(row["track"]) else ""
-                    artist = str(row["artist"]) if pd.notna(row["artist"]) else ""
-                    if track and artist:
-                        return f"{track} - {artist}"
-                    elif track:
-                        return track
-                    elif artist:
-                        return artist
-                    else:
-                        return ""
-
-                top_songs_df["track_artist"] = top_songs_df.apply(format_track_artist, axis=1)
-
-                # Filter out empty strings and group by date to collect all unique top songs
-                top_songs_df = top_songs_df[top_songs_df["track_artist"].str.strip() != ""].copy()
-
-                # Group by date and collect all unique top songs (as track-artist pairs)
-                top_songs_by_date = (
-                    top_songs_df.groupby("date")["track_artist"]
-                    .apply(lambda x: list(x.unique()))
-                    .reset_index()
-                )
-                top_songs_by_date.columns = ["date", "top_songs"]
-
-                # Use max_play_count as the play count (top song's play count, not total)
-                # This represents how many times the top song(s) were played
-                daily_totals = max_plays_per_date.copy()
-                daily_totals.rename(columns={"max_play_count": "play_count"}, inplace=True)
-
-                # Merge to get top songs info
-                daily_totals = daily_totals.merge(top_songs_by_date, on="date", how="left")
-
-                # Filter: only show days where top song had more than 1 play
-                daily_totals = daily_totals[daily_totals["play_count"] > 1].copy()
-            else:
-                # No track/artist info, just aggregate totals
-                daily_totals = df.groupby("date")["play_count"].sum().reset_index()
-                daily_totals["track"] = [[] for _ in range(len(daily_totals))]
-                daily_totals["artist"] = [[] for _ in range(len(daily_totals))]
-                daily_totals["max_play_count"] = daily_totals["play_count"]
-                # Filter: only show days with more than 1 play
-                daily_totals = daily_totals[daily_totals["play_count"] > 1].copy()
-
-            daily_totals = daily_totals.sort_values("date")
-
-            # Convert dates to timestamps for Highcharts
-            daily_totals["timestamp"] = pd.to_datetime(daily_totals["date"]).astype(int) // 10**6
-
-            # Create data points with custom info for tooltip
-            data_pts = []
-            for _idx, row in daily_totals.iterrows():
-                # Get top songs (already formatted as "Track - Artist")
-                top_songs = row.get("top_songs", [])
-
-                # Handle different data types
-                if top_songs is None:
-                    top_songs = []
-                elif hasattr(top_songs, "__len__") and not isinstance(top_songs, str | list):
-                    # Handle pandas Series, numpy arrays, etc.
-                    try:
-                        if hasattr(top_songs, "tolist"):
-                            top_songs = top_songs.tolist()
-                        elif hasattr(top_songs, "values"):
-                            top_songs = (
-                                top_songs.values.tolist()
-                                if hasattr(top_songs.values, "tolist")
-                                else list(top_songs.values)
-                            )
-                        else:
-                            top_songs = list(top_songs)
-                    except Exception:
-                        top_songs = []
-                elif isinstance(top_songs, str) or not isinstance(top_songs, list):
-                    top_songs = [top_songs] if top_songs else []
-
-                # Check for NaN values in the list
-                if isinstance(top_songs, list):
-                    top_songs = [
-                        s
-                        for s in top_songs
-                        if s is not None and not (isinstance(s, float) and pd.isna(s))
-                    ]
-
-                # Filter out empty strings and join
-                top_songs_list = [
-                    str(s) for s in top_songs if s and str(s).strip() and str(s) != "nan - nan"
-                ]
-                top_songs_str = ", ".join(top_songs_list) if top_songs_list else "N/A"
-
-                point = {
-                    "x": int(row["timestamp"]),
-                    "y": int(row["play_count"]),
-                    "custom": {
-                        "top_songs": top_songs_str,
-                    },
-                }
-                data_pts.append(point)
-        else:
-            # Fallback: use the grid data and aggregate
-            grid_df = create_daily_top_playcount_grid(df)
-            if "date" in grid_df.columns and "play_count" in grid_df.columns:
-                # Get max play_count per date to filter
-                max_plays_per_date = grid_df.groupby("date")["play_count"].max().reset_index()
-                max_plays_per_date.columns = ["date", "max_play_count"]
-
-                # Get all top tracks per date (all tracks with max play_count)
-                def get_top_tracks(group):
-                    max_plays = group["play_count"].max()
-                    top_tracks = group[group["play_count"] == max_plays]["track"].tolist()
-                    return top_tracks
-
-                top_tracks_by_date = grid_df.groupby("date").apply(get_top_tracks).reset_index()
-                top_tracks_by_date.columns = ["date", "top_tracks"]
-
-                # Aggregate total plays per date
-                daily_totals = grid_df.groupby("date")["play_count"].sum().reset_index()
-                # Merge to get top tracks and max play count
-                daily_totals = daily_totals.merge(top_tracks_by_date, on="date", how="left")
-                daily_totals = daily_totals.merge(max_plays_per_date, on="date", how="left")
-
-                # Filter: only show days where top song had more than 1 play
-                daily_totals = daily_totals[daily_totals["max_play_count"] > 1].copy()
-                daily_totals = daily_totals.sort_values("date")
-                daily_totals["timestamp"] = (
-                    pd.to_datetime(daily_totals["date"]).astype(int) // 10**6
-                )
-
-                data_pts = []
-                for _, row in daily_totals.iterrows():
-                    top_tracks = row.get("top_tracks", [])
-                    if isinstance(top_tracks, list):
-                        top_songs_str = ", ".join([str(t) for t in top_tracks if t])
-                    else:
-                        top_songs_str = str(top_tracks) if top_tracks else ""
-
-                    point = {
-                        "x": int(row["timestamp"]),
-                        "y": int(row["play_count"]),
-                        "custom": {
-                            "top_songs": top_songs_str,
-                        },
-                    }
-                    data_pts.append(point)
-            else:
-                data_pts = []
+        days["date"] = pd.to_datetime(days["date"])
+        days = days.set_index("date").reindex(
+            pd.date_range(days["date"].min(), days["date"].max(), freq="D")
+        )
+        data_pts = [
+            {
+                "x": int(day.timestamp() * 1000),
+                "y": int(top) if pd.notna(top) else 0,
+                "custom": {
+                    "total": int(total) if pd.notna(total) else 0,
+                    "top_songs": songs if isinstance(songs, str) and songs else "No plays",
+                },
+            }
+            for day, top, total, songs in zip(
+                days.index,
+                days["top_play_count"],
+                days["play_count"],
+                days["top_songs"],
+                strict=True,
+            )
+        ]
 
         return {
-            "chart": {
-                "type": "line",
-                "height": 400,
-            },
-            "title": {"text": "Daily Song Plays Over Time"},
+            "chart": {"type": "line", "height": 400, "zoomType": "x"},
+            # The card heading already says what this is.
+            "title": {"text": None},
             "credits": {"enabled": False},
-            "xAxis": {
-                "type": "datetime",
-                "title": {"text": "Date"},
-            },
-            "yAxis": {
-                "title": {"text": "Top Song Play Count"},
-            },
+            "legend": {"enabled": False},
+            "xAxis": {"type": "datetime", "title": {"text": "Date"}},
+            "yAxis": {"title": {"text": "Plays of the day's most-played song"}, "min": 0},
             "tooltip": {
                 "useHTML": True,
-                "formatter": "function(){var custom=this.point.custom||{};var topSongs=custom.top_songs||'N/A';return '<b>Date:</b> '+Highcharts.dateFormat('%Y-%m-%d', this.x)+'<br/><b>Top Song Play Count:</b> '+this.y+'<br/><b>Top Song(s):</b> '+topSongs;}",
+                "formatter": (
+                    "function(){var c=this.point.custom||{};"
+                    "return '<b>'+Highcharts.dateFormat('%Y-%m-%d', this.x)+'</b>'"
+                    "+'<br/>Top song plays: '+this.y"
+                    "+'<br/>Top song(s): '+(c.top_songs||'No plays')"
+                    "+'<br/>All plays that day: '+(c.total||0);}"
+                ),
             },
             "plotOptions": {
-                "line": {
-                    "color": "#1DB954",
-                    "lineWidth": 2,
-                    "marker": {
-                        "enabled": True,
-                        "radius": 3,
-                    },
-                }
+                "line": {"lineWidth": 1.5, "marker": {"enabled": False, "radius": 2}},
             },
-            "series": [
-                {
-                    "name": "Daily Plays",
-                    "data": data_pts,
-                }
-            ],
+            "series": [{"name": "Top song plays", "data": data_pts}],
         }
 
     # Each options store above is drawn by the same clientside renderer.

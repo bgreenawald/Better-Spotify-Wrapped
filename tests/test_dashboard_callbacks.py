@@ -93,8 +93,10 @@ def test_unknown_user_falls_back_to_all_data(date_app: Dash) -> None:
     ("preset", "start"),
     [
         ("60d", datetime(2024, 9, 21)),
-        ("2y", datetime(2022, 11, 21)),
-        ("5y", datetime(2019, 11, 22)),
+        # Calendar years: the same day N years earlier. These spans cross
+        # 29 February, where the old N * 365 days landed a day (or two) late.
+        ("2y", datetime(2022, 11, 20)),
+        ("5y", datetime(2019, 11, 20)),
         ("ytd", datetime(2024, 1, 1)),
         ("all", datetime(2020, 3, 5)),
     ],

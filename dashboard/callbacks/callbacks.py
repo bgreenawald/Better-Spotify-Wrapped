@@ -6,7 +6,7 @@ the part of the UI they serve, and this module only wires those parts together.
 is unaffected.
 
 Where to look:
-    shell       the filter panel, tab chrome and light/dark theme
+    shell       the filter panel and summary bar, URL state, tab chrome and theme
     search      typed search for every filter dropdown
     date_range  the reset button and preset chips, for both tabs
     wrapped     the Wrapped tab's data store and figures
@@ -31,7 +31,7 @@ def register_callbacks(app: Dash, df: pd.DataFrame) -> None:
         app (Dash): Dash application instance.
         df (pd.DataFrame): DataFrame of listening events.
     """
-    shell.register(app)
+    shell.register(app, df)
     search.register(app)
     date_range.register(app, df)
     wrapped.register(app, df)

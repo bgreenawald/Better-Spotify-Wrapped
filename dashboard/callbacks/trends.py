@@ -20,6 +20,7 @@ from dashboard.callbacks.cache import (
     make_filter_cache_key,
 )
 from dashboard.callbacks.helpers import (
+    empty_chart,
     fmt_genres,
     month_categories,
     register_highcharts_renderer,
@@ -68,16 +69,47 @@ def _series_by_month(plot_df: pd.DataFrame, key: str, y_col: str) -> tuple[list[
     return cats, series
 
 
-def _summary_table(records: list[dict], columns: list[dict]) -> dash_table.DataTable:
-    """The sortable, filterable, exportable table under each trend chart."""
+# Header tooltips for the summary tables' less obvious columns.
+COLUMN_HELP = {
+    "percentage": "This row's share of all plays in the selected range, in percent.",
+    "genre_percentage": (
+        "This genre's share of genre-tagged plays, in percent. A play counts once for "
+        "each genre on its artist, so this is a share of tags, not of plays."
+    ),
+    "unique_tracks": "Distinct recordings played (the same song on two releases counts once).",
+    "top_artists": "The genre's two most-played artists in the range, with their plays.",
+}
+
+# Numeric formats: plays as integers, percentages to two decimals. The earlier
+# ".2g" is significant figures, so 12.34 rendered as "12" and 123.4 as "1.2e+02".
+PLAYS_FORMAT = {"specifier": ",d"}
+PERCENT_FORMAT = {"specifier": ".2f"}
+
+
+def _summary_table(
+    records: list[dict], columns: list[dict], help_ids: dict[str, str] | None = None
+) -> dash_table.DataTable:
+    """The sortable, filterable, exportable table under each trend chart.
+
+    Args:
+        records: Table rows.
+        columns: DataTable column definitions.
+        help_ids: Column id -> `COLUMN_HELP` key, for header tooltips.
+    """
+    tooltip_header = {
+        col_id: COLUMN_HELP[key]
+        for col_id, key in (help_ids or {}).items()
+        if any(c["id"] == col_id for c in columns)
+    }
     return dash_table.DataTable(
         records,
         columns,
         filter_action="native",
         sort_action="native",
         sort_mode="multi",
-        column_selectable="single",
-        row_selectable="multi",
+        tooltip_header=tooltip_header,
+        tooltip_delay=0,
+        tooltip_duration=None,
         page_size=10,
         export_format="csv",
         export_headers="display",
@@ -91,21 +123,79 @@ def _summary_table(records: list[dict], columns: list[dict]) -> dash_table.DataT
     )
 
 
-def _multi_line_options(title: str, cats: list[str], series: list[dict], y_title: str) -> dict:
+def _multi_line_options(cats: list[str], series: list[dict], y_title: str) -> dict:
     """Highcharts options for a multi-line trend chart.
 
     Carries no colours: the clientside renderer merges the active theme over
-    every chart (see `applyTheme` in `assets/highcharts_renderer.js`).
+    every chart (see `applyTheme` in `assets/highcharts_renderer.js`). Carries
+    no title either: the card's heading already names the chart, and repeating
+    it inside the plot only took vertical space.
     """
     return {
         "chart": {"type": "line", "height": 360},
-        "title": {"text": title},
+        "title": {"text": None},
         "credits": {"enabled": False},
         "xAxis": {"categories": cats, "title": {"text": "Month"}},
         "yAxis": {"title": {"text": y_title}},
         "tooltip": {"shared": True},
         "series": series,
     }
+
+
+def _loading(child: html.Div, delay_show: int = 300) -> dcc.Loading:
+    """The overlay spinner every Trends chart and table sits in."""
+    return dcc.Loading(
+        children=child,
+        delay_show=delay_show,
+        overlay_style={"visibility": "visible", "backgroundColor": "rgba(0,0,0,0.15)"},
+        type="default",
+    )
+
+
+# Selector value -> (heading, controls factory or None, chart id prefix, has table)
+_SECTIONS = {
+    "listening": ("Listening Over Time", None, "trends", False),
+    "genres": ("Genres Over Time", create_genre_trends_layout, "genre-trends", True),
+    "artists": ("Artists Over Time", create_artist_trends_layout, "artist-trends", True),
+    "tracks": ("Tracks Over Time", create_track_trends_layout, "track-trends", True),
+}
+
+TREND_SELECTIONS = tuple(_SECTIONS)
+
+
+def trend_section(selection: str, df: pd.DataFrame) -> html.Div:
+    """The card for one Trends chart: heading, controls, chart and table.
+
+    Also used to build the app's validation layout, so the ids Dash checks
+    callbacks against are the ones this function actually renders.
+
+    Args:
+        selection: A `tab-2-chart-selector` value.
+        df: The startup bounds frame, passed to the controls.
+
+    Returns:
+        The section, or an empty div for an unknown selection.
+    """
+    if selection not in _SECTIONS:
+        return html.Div()
+    heading, controls, prefix, has_table = _SECTIONS[selection]
+    children = [
+        html.H3(heading, className="card-title"),
+        create_monthly_trend_filter() if controls is None else controls(df),
+        dcc.Store(id=f"{prefix}-options"),
+        _loading(
+            html.Div(
+                id=f"{prefix}-container",
+                children=html.Div(id=f"{prefix}-container-root"),
+                style={"minHeight": "380px"},
+            )
+        ),
+    ]
+    if has_table:
+        # Inside a loader too: the table is rebuilt by the same callback as
+        # the chart, and used to sit there stale while the chart spun.
+        children.append(_loading(html.Div(id=f"{prefix}-table", className="table-container")))
+    return html.Div(children, className="card")
 
 
 def register(app: Dash, df: pd.DataFrame) -> None:
@@ -121,99 +211,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         This avoids loading all charts at once by dynamically mounting
         the selected chart's layout into Tab 2.
         """
-        if selection == "listening":
-            return html.Div(
-                [
-                    html.H3("Listening Over Time", className="card-title"),
-                    create_monthly_trend_filter(),
-                    dcc.Store(id="trends-options"),
-                    dcc.Loading(
-                        children=html.Div(
-                            id="trends-container",
-                            children=html.Div(id="trends-container-root"),
-                            style={"minHeight": "380px"},
-                        ),
-                        delay_show=300,
-                        overlay_style={
-                            "visibility": "visible",
-                            "backgroundColor": "rgba(0,0,0,0.15)",
-                        },
-                        type="default",
-                    ),
-                ],
-                className="card",
-            )
-        if selection == "genres":
-            return html.Div(
-                [
-                    html.H3("Genres Over Time", className="card-title"),
-                    create_genre_trends_layout(df),
-                    dcc.Store(id="genre-trends-options"),
-                    dcc.Loading(
-                        children=html.Div(
-                            id="genre-trends-container",
-                            children=html.Div(id="genre-trends-container-root"),
-                            style={"minHeight": "380px"},
-                        ),
-                        delay_show=300,
-                        overlay_style={
-                            "visibility": "visible",
-                            "backgroundColor": "rgba(0,0,0,0.15)",
-                        },
-                        type="default",
-                    ),
-                    html.Div(id="genre-trends-table", className="table-container"),
-                ],
-                className="card",
-            )
-        if selection == "artists":
-            return html.Div(
-                [
-                    html.H3("Artists Over Time", className="card-title"),
-                    create_artist_trends_layout(df),
-                    dcc.Store(id="artist-trends-options"),
-                    dcc.Loading(
-                        children=html.Div(
-                            id="artist-trends-container",
-                            children=html.Div(id="artist-trends-container-root"),
-                            style={"minHeight": "380px"},
-                        ),
-                        delay_show=300,
-                        overlay_style={
-                            "visibility": "visible",
-                            "backgroundColor": "rgba(0,0,0,0.15)",
-                        },
-                        type="default",
-                    ),
-                    html.Div(id="artist-trends-table", className="table-container"),
-                ],
-                className="card",
-            )
-        if selection == "tracks":
-            return html.Div(
-                [
-                    html.H3("Tracks Over Time", className="card-title"),
-                    create_track_trends_layout(df),
-                    dcc.Store(id="track-trends-options"),
-                    dcc.Loading(
-                        children=html.Div(
-                            id="track-trends-container",
-                            children=html.Div(id="track-trends-container-root"),
-                            style={"minHeight": "380px"},
-                        ),
-                        delay_show=300,
-                        overlay_style={
-                            "visibility": "visible",
-                            "backgroundColor": "rgba(0,0,0,0.15)",
-                        },
-                        type="default",
-                    ),
-                    html.Div(id="track-trends-table", className="table-container"),
-                ],
-                className="card",
-            )
-        # Fallback empty container
-        return html.Div()
+        return trend_section(selection, df)
 
     @app.callback(
         Output("tab-2-data", "data"),
@@ -266,7 +264,8 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 excluded_albums=excluded_albums,
                 excluded_genres=excluded_genres,
             )
-            data_out: dict[str, str] = {}
+            # The play count feeds the status line (callbacks/shell.py).
+            data_out: dict[str, str | int] = {"play_count": len(filtered)}
             # Compute-on-demand by selected chart to reduce work
             if selection == "listening":
                 monthly_stats = get_listening_time_by_month(filtered, con=con)
@@ -471,13 +470,13 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         # Choose y-axis field
         if display_type == "percentage":
-            y_col, y_title = "percentage", "Percentage of Tracks"
+            y_col, y_title = "percentage", "Share of genre-tagged plays (%)"
         else:
             y_col, y_title = "play_count", "Number of Plays"
 
         # If filtering removed all rows, return empty artifacts gracefully
         if overall.empty or trends.empty:
-            return None, []
+            return empty_chart("No genre data for this selection"), []
 
         # Auto-select top genres if none chosen
         if not selected_genres:
@@ -491,22 +490,18 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             overall.to_dict("records"),
             [
                 {"name": "Genre", "id": "genre", "type": "text"},
+                {"name": "Plays", "id": "play_count", "type": "numeric", "format": PLAYS_FORMAT},
                 {
-                    "name": "Plays",
-                    "id": "play_count",
-                    "type": "numeric",
-                    "format": {"specifier": "d"},
-                },
-                {
-                    "name": "Percentage",
+                    "name": "Share of tagged plays (%)",
                     "id": "percentage",
                     "type": "numeric",
-                    "format": {"specifier": ".2g"},
+                    "format": PERCENT_FORMAT,
                 },
                 {"name": "Top Artists", "id": "top_artists", "type": "text"},
             ],
+            help_ids={"percentage": "genre_percentage", "top_artists": "top_artists"},
         )
-        options = _multi_line_options("Genre Trends Over Time", cats, series, y_title)
+        options = _multi_line_options(cats, series, y_title)
         return options, [table]
 
     @app.callback(
@@ -539,7 +534,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         # Determine y-axis field
         if display_type == "percentage":
-            y_col, y_title = "percentage", "Percentage of Tracks"
+            y_col, y_title = "percentage", "Share of plays (%)"
         elif display_type == "play_count":
             y_col, y_title = "play_count", "Number of Plays"
         else:
@@ -578,27 +573,23 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             [
                 {"name": "Artist", "id": "artist", "type": "text"},
                 {"name": "Genres", "id": "artist_genres", "type": "text"},
-                {
-                    "name": "Plays",
-                    "id": "play_count",
-                    "type": "numeric",
-                    "format": {"specifier": "d"},
-                },
+                {"name": "Plays", "id": "play_count", "type": "numeric", "format": PLAYS_FORMAT},
                 {
                     "name": "Unique Tracks",
                     "id": "unique_tracks",
                     "type": "numeric",
-                    "format": {"specifier": "d"},
+                    "format": PLAYS_FORMAT,
                 },
                 {
-                    "name": "Percentage",
+                    "name": "Share of plays (%)",
                     "id": "percentage",
                     "type": "numeric",
-                    "format": {"specifier": ".2g"},
+                    "format": PERCENT_FORMAT,
                 },
             ],
+            help_ids={"percentage": "percentage", "unique_tracks": "unique_tracks"},
         )
-        options = _multi_line_options("Artist Trends Over Time", cats, series, y_title)
+        options = _multi_line_options(cats, series, y_title)
         return options, [table]
 
     @app.callback(
@@ -631,7 +622,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         # Determine y-axis field
         if display_type == "percentage":
-            y_col, y_title = "percentage", "Percentage of Plays"
+            y_col, y_title = "percentage", "Share of plays (%)"
         else:
             y_col, y_title = "play_count", "Number of Plays"
 
@@ -653,15 +644,17 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 {"name": "Track Name", "id": "track_name", "type": "text"},
                 {"name": "Artist", "id": "artist", "type": "text"},
                 {"name": "Genres", "id": "artist_genres", "type": "text"},
+                {"name": "Plays", "id": "play_count", "type": "numeric", "format": PLAYS_FORMAT},
                 {
-                    "name": "Plays",
-                    "id": "play_count",
+                    "name": "Share of plays (%)",
+                    "id": "percentage",
                     "type": "numeric",
-                    "format": {"specifier": "d"},
+                    "format": PERCENT_FORMAT,
                 },
             ],
+            help_ids={"percentage": "percentage"},
         )
-        options = _multi_line_options("Track Trends Over Time", cats, series, y_title)
+        options = _multi_line_options(cats, series, y_title)
         return options, [table]
 
     # Each chart also re-renders when the selector swaps which one is mounted,

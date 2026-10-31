@@ -185,6 +185,26 @@ window.dash_clientside.highcharts = (function () {
     delete chartRegistry[containerId];
   }
 
+  // Narrow screens. The server sizes bar-chart label margins (up to 210px)
+  // and chart heights for a desktop card, which on a phone leaves almost no
+  // plot area. Below 600px wide, let Highcharts size the label margin itself,
+  // shrink the labels and cap the height.
+  function addResponsiveRules(options) {
+    if (!options || options.responsive) return options;
+    var height = (options.chart && options.chart.height) || 400;
+    options.responsive = {
+      rules: [{
+        condition: { maxWidth: 600 },
+        chartOptions: {
+          chart: { marginLeft: null, height: Math.min(height, 320) },
+          xAxis: { labels: { style: { fontSize: '9px' } } },
+          legend: { itemStyle: { fontSize: '10px' } }
+        }
+      }]
+    };
+    return options;
+  }
+
   function renderChart(containerId, options) {
     if (!window.Highcharts || !options || !containerId) return;
     var rootId = containerId + '-root';
@@ -205,6 +225,7 @@ window.dash_clientside.highcharts = (function () {
         options = Highcharts.merge(options, currentThemeOptions);
       }
       applyLineDashStyles(options);
+      addResponsiveRules(options);
       describeForScreenReaders(targetId, options);
       chartRegistry[targetId] = Highcharts.chart(targetId, options);
     } catch (e) {

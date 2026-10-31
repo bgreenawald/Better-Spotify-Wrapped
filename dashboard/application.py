@@ -22,7 +22,7 @@ import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc  # type: ignore
 import duckdb
 import pandas as pd
-from dash import Dash, _dash_renderer, dcc, html
+from dash import Dash, _dash_renderer, html
 from dotenv import load_dotenv
 
 # dash-mantine-components 3 requires React 19, but Dash still loads React 18
@@ -32,11 +32,7 @@ if int(dmc.__version__.split(".")[0]) >= 3:
     _dash_renderer._set_react_version("19.2.4")
 
 from dashboard.callbacks.callbacks import register_callbacks
-from dashboard.components.filters import (
-    create_artist_trends_layout,
-    create_genre_trends_layout,
-    create_track_trends_layout,
-)
+from dashboard.callbacks.trends import TREND_SELECTIONS, trend_section
 from dashboard.conn import get_db_connection
 from dashboard.layouts.layouts import create_layout
 from src.metrics.utils import local_ts_sql
@@ -153,71 +149,12 @@ def create_app() -> Dash:
         children=base_layout,
     )
 
-    # Validation layout includes dynamic tab contents to satisfy callback ID checks
-    # and prevent "nonexistent object used in Input" errors during chart switching.
+    # The validation layout adds the Trends sections, which are mounted one at
+    # a time, so Dash can check callbacks against every id they use. They come
+    # from the same function that renders them rather than a hand-kept copy.
     validation_children = [
         create_layout(history_df),
-        # Tab 2 dynamic layouts and targets
-        html.Div(
-            [
-                # Genres
-                html.Div(
-                    [
-                        html.H3("Genres Over Time", className="card-title"),
-                        # Controls
-                        create_genre_trends_layout(history_df),
-                        # Targets
-                        dcc.Store(id="genre-trends-options"),
-                        html.Div(
-                            id="genre-trends-container",
-                            children=html.Div(id="genre-trends-container-root"),
-                        ),
-                        # Keep legacy Graph for validation of existing callbacks
-                        dcc.Graph(id="genre-trends-graph"),
-                        html.Div(id="genre-trends-table"),
-                    ]
-                ),
-                # Artists
-                html.Div(
-                    [
-                        html.H3("Artists Over Time", className="card-title"),
-                        create_artist_trends_layout(history_df),
-                        dcc.Store(id="artist-trends-options"),
-                        html.Div(
-                            id="artist-trends-container",
-                            children=html.Div(id="artist-trends-container-root"),
-                        ),
-                        dcc.Graph(id="artist-trends-graph"),
-                        html.Div(id="artist-trends-table"),
-                    ]
-                ),
-                # Tracks
-                html.Div(
-                    [
-                        html.H3("Tracks Over Time", className="card-title"),
-                        create_track_trends_layout(history_df),
-                        dcc.Store(id="track-trends-options"),
-                        html.Div(
-                            id="track-trends-container",
-                            children=html.Div(id="track-trends-container-root"),
-                        ),
-                        dcc.Graph(id="track-trends-graph"),
-                        html.Div(id="track-trends-table"),
-                    ]
-                ),
-                # Listening (monthly)
-                html.Div(
-                    [
-                        html.H3("Listening Over Time", className="card-title"),
-                        dcc.Store(id="trends-options"),
-                        html.Div(
-                            id="trends-container", children=html.Div(id="trends-container-root")
-                        ),
-                        dcc.Graph(id="trends-graph"),
-                    ]
-                ),
-            ]
-        ),
+        *(trend_section(selection, history_df) for selection in TREND_SELECTIONS),
     ]
     # Keep validation layout minimal and avoid duplicating MantineProvider IDs
     app.validation_layout = html.Div(validation_children)

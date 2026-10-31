@@ -140,14 +140,114 @@ body {
 }
 
 /* Responsive design */
+/* Tablet and below: one chart per row, filters stacked. */
 @media (max-width: 768px) {
     .graph-card {
         min-width: 100%;
     }
-    
+
     .filter-item {
         min-width: 100%;
     }
+
+    .filters-section {
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .dashboard-title {
+        font-size: 1.5em;
+    }
+}
+
+/* Phones: reclaim the padding that desktop spacing spends at every level. */
+@media (max-width: 480px) {
+    .container {
+        padding: 10px;
+    }
+
+    .card {
+        padding: 12px;
+        margin-bottom: 12px;
+    }
+
+    .dashboard-header {
+        padding: 12px 0;
+    }
+
+    .dashboard-title {
+        font-size: 1.25em;
+    }
+
+    .header-content {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .radio-group {
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .stats-table th,
+    .stats-table td {
+        padding: 8px 6px;
+    }
+
+    .active-filters-bar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Active-filter summary bar, always visible under the header. */
+.active-filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 0 20px;
+}
+
+.active-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.filter-chips-label {
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.filter-chip {
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--spotify-green-accessible);
+    color: var(--text);
+    font-size: 0.85em;
+}
+
+.filter-none,
+.data-status {
+    color: var(--muted);
+    font-size: 0.9em;
+}
+
+.active-filters-bar .reset-button {
+    margin-top: 0;
+}
+
+/* The "i" marker on labels that carry an explanation tooltip. */
+.info-icon {
+    cursor: help;
+    color: var(--muted);
+}
+
+.stats-table abbr[title] {
+    text-decoration: underline dotted;
+    cursor: help;
 }
 
 /* Button styles */
@@ -410,11 +510,22 @@ body.dark-theme {
     border-color: var(--spotify-green) !important;
 }
 
-/* Radio pills */
+/* Radio pills. Dash 3 put `labelClassName` on the <label> around the input;
+   Dash 4 puts it on a text span beside the input and marks the chosen
+   label `.selected`. The checked rules cover both markups. */
 .radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
-.radio-group input[type="radio"].radio-pill { display: none; }
+/* Visually hidden rather than display:none, which also removed the inputs
+   from the tab order and made the focus-visible outline below unreachable. */
+.radio-group input.radio-pill {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
 .radio-group label { cursor: pointer; }
 .radio-group .radio-pill-label {
+    display: inline-block;
     padding: 6px 10px;
     border: 1px solid #ddd;
     border-radius: 999px;
@@ -428,12 +539,15 @@ body.dark-theme {
     background: #2a2a2a;
 }
 .radio-group .radio-pill-label:hover { border-color: var(--spotify-green); }
-.radio-group .radio-pill-label:has(input[type="radio"].radio-pill:checked) {
+.radio-group .radio-pill-label:has(input.radio-pill:checked),
+.radio-group label.selected .radio-pill-label,
+.dark-theme .radio-group label.selected .radio-pill-label {
     border-color: var(--spotify-green);
     color: #fff;
     background: var(--spotify-green-accessible);
 }
-.radio-group .radio-pill-label:has(input[type="radio"].radio-pill:focus-visible) {
+.radio-group .radio-pill-label:has(input.radio-pill:focus-visible),
+.radio-group label:has(input.radio-pill:focus-visible) .radio-pill-label {
     outline: 2px solid var(--spotify-green);
     outline-offset: 2px;
 }

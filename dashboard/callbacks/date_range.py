@@ -9,7 +9,7 @@ near-identical callbacks; they are now one machine registered twice.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import dash
 import pandas as pd
@@ -18,10 +18,13 @@ from dash.exceptions import PreventUpdate
 
 # Preset chip -> how far back from the end of the data it reaches. "ytd" and
 # "all" are anchored rather than relative, so they are handled separately.
+# Years are calendar offsets, not 365-day multiples: "Last 2y" from
+# 2024-03-01 must start on 2022-03-01, and 2 * 365 days lands a day late
+# whenever the span crosses a 29 February.
 _RELATIVE_PRESETS = {
-    "60d": timedelta(days=60),
-    "2y": timedelta(days=2 * 365),
-    "5y": timedelta(days=5 * 365),
+    "60d": pd.DateOffset(days=60),
+    "2y": pd.DateOffset(years=2),
+    "5y": pd.DateOffset(years=5),
 }
 
 # A selector narrows the full frame to the rows the control should span.
@@ -111,7 +114,7 @@ def _register_controls(
             raise PreventUpdate
         min_date, end = _bounds(df, selector, selection)
         if preset in _RELATIVE_PRESETS:
-            start = end - _RELATIVE_PRESETS[preset]
+            start = (pd.Timestamp(end) - _RELATIVE_PRESETS[preset]).to_pydatetime()
         elif preset == "ytd":
             start = datetime(end.year, 1, 1)
         elif preset == "all":

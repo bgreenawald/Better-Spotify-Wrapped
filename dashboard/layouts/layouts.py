@@ -5,10 +5,12 @@ from dash import dcc, html
 from dash.development.base_component import Component
 
 from dashboard.components.filters import (
+    create_active_filters_bar,
     create_global_settings,
     create_social_date_range_filter,
     create_trend_filters_section,
     create_wrapped_filters_section,
+    info_label,
 )
 from dashboard.components.graphs import create_graphs_section_tab_one
 
@@ -73,6 +75,9 @@ def create_layout(df: pd.DataFrame) -> Component:
                 [
                     # Store for theme state
                     dcc.Store(id="theme-store", storage_type="local"),
+                    # Tab, user and year in the query string, so a view can
+                    # be bookmarked or shared (see callbacks/shell.py).
+                    dcc.Location(id="url", refresh=False),
                     # Header
                     html.Div(
                         html.Div(
@@ -155,6 +160,7 @@ def create_layout(df: pd.DataFrame) -> Component:
                         ],
                         className="global-settings-container",
                     ),
+                    html.Div(create_active_filters_bar(), className="container"),
                     # Main content tabs
                     dcc.Tabs(
                         id="main-tabs",
@@ -350,9 +356,10 @@ def create_tab_social_layout(df: pd.DataFrame) -> Component:
                             ),
                             html.Div(
                                 [
-                                    html.Label(
+                                    info_label(
                                         "Exclude Parent Genres (Level 0)",
-                                        className="filter-label",
+                                        "hide_level0",
+                                        html_for="social-genre-hide-level0-radio",
                                     ),
                                     dcc.RadioItems(
                                         id="social-genre-hide-level0-radio",

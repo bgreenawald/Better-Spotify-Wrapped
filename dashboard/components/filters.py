@@ -4,6 +4,55 @@ import dash_mantine_components as dmc  # type: ignore
 import pandas as pd
 from dash import dcc, html
 
+# Explanations for controls and options whose meaning is not obvious from the
+# label alone. Shown as hover tooltips, and as the accessible description.
+HELP = {
+    "hide_level0": (
+        "Hide the broad top-level genres (Rock, Pop, ...) so the narrower genres "
+        "beneath them are compared instead."
+    ),
+    "genre_percentage": (
+        "Each genre's share of the month's genre-tagged plays. A play counts once per "
+        "genre on its artist, so this is a share of tags, not of plays."
+    ),
+    "artist_percentage": "Each artist's share of all plays that month.",
+    "track_percentage": "Each track's share of all plays that month.",
+    "unique_tracks": "Distinct recordings of the artist played that month.",
+    "avg_hours_per_day": (
+        "Listening hours divided by the days of that month inside the selected "
+        "range, including days without listening."
+    ),
+}
+
+
+def info_label(text: str, help_key: str, html_for: str | None = None) -> html.Label:
+    """A filter label carrying an explanation as a tooltip.
+
+    The explanation is on the label itself (`title`) and on a visible "ⓘ"
+    marker, so it is discoverable by hover and announced by screen readers.
+
+    Args:
+        text: The label text.
+        help_key: Key into `HELP`.
+        html_for: Id of the control the label names.
+
+    Returns:
+        The label.
+    """
+    tip = HELP[help_key]
+    props = {"htmlFor": html_for} if html_for else {}
+    return html.Label(
+        [text, html.Span(" ⓘ", className="info-icon", title=tip, **{"aria-label": tip})],
+        className="filter-label",
+        title=tip,
+        **props,
+    )
+
+
+def help_option(label: str, value: object, help_key: str) -> dict:
+    """A radio option whose label shows `HELP[help_key]` on hover."""
+    return {"label": html.Span(label, title=HELP[help_key]), "value": value}
+
 
 def create_year_dropdown(df: pd.DataFrame) -> html.Div:
     """Create a dropdown for selecting a year from DataFrame timestamps.
@@ -51,6 +100,44 @@ def create_wrapped_filters_section(df: pd.DataFrame) -> html.Div:
             html.H3("Filters", className="card-title"),
             html.Div([create_year_dropdown(df)], className="filters-section"),
         ]
+    )
+
+
+def create_active_filters_bar() -> html.Div:
+    """The always-visible summary of the global filters, with a reset.
+
+    The global filters live in a collapsed panel and two of them default to
+    on, so without this every chart silently dropped December and private
+    sessions with nothing on screen saying so.
+
+    Both text regions are `role="status"` live regions: screen readers
+    announce a filter change and what the reload found (including "no plays
+    match"), which a chart redrawing silently does not convey.
+    """
+    return html.Div(
+        [
+            html.Div(
+                id="active-filters",
+                className="active-filters",
+                role="status",
+                **{"aria-live": "polite", "aria-label": "Active filters"},
+            ),
+            html.Div(
+                id="data-status",
+                className="data-status",
+                role="status",
+                **{"aria-live": "polite"},
+            ),
+            html.Button(
+                "Reset all filters",
+                id="reset-all-filters",
+                className="reset-button",
+                n_clicks=0,
+                title="Clear every exclusion and restore the default December and "
+                "private-session settings",
+            ),
+        ],
+        className="active-filters-bar",
     )
 
 
@@ -392,9 +479,10 @@ def create_genre_trends_layout(_df: pd.DataFrame) -> html.Div:
                     ),
                     html.Div(
                         [
-                            html.Label(
+                            info_label(
                                 "Exclude Parent Genres (Level 0)",
-                                className="filter-label",
+                                "hide_level0",
+                                html_for="genre-hide-level0-radio",
                             ),
                             dcc.RadioItems(
                                 id="genre-hide-level0-radio",
@@ -449,7 +537,7 @@ def create_genre_trends_layout(_df: pd.DataFrame) -> html.Div:
                                 id="genre-display-type-radio",
                                 options=[
                                     {"label": "Play Count", "value": "play_count"},
-                                    {"label": "Percentage", "value": "percentage"},
+                                    help_option("Percentage", "percentage", "genre_percentage"),
                                 ],
                                 value="play_count",
                                 className="radio-group",
@@ -538,11 +626,8 @@ def create_artist_trends_layout(df: pd.DataFrame) -> html.Div:  # noqa: ARG001
                                 id="artist-display-type-radio",
                                 options=[
                                     {"label": "Play Count", "value": "play_count"},
-                                    {
-                                        "label": "Unique Tracks",
-                                        "value": "unique_tracks",
-                                    },
-                                    {"label": "Percentage", "value": "percentage"},
+                                    help_option("Unique Tracks", "unique_tracks", "unique_tracks"),
+                                    help_option("Percentage", "percentage", "artist_percentage"),
                                 ],
                                 value="play_count",
                                 className="radio-group",
@@ -630,8 +715,8 @@ def create_track_trends_layout(df: pd.DataFrame) -> html.Div:  # noqa: ARG001
                             dcc.RadioItems(
                                 id="track-display-type-radio",
                                 options=[
-                                    {"label": "Track Count", "value": "track_count"},
-                                    {"label": "Percentage", "value": "percentage"},
+                                    {"label": "Play Count", "value": "track_count"},
+                                    help_option("Percentage", "percentage", "track_percentage"),
                                 ],
                                 value="track_count",
                                 className="radio-group",
@@ -660,7 +745,11 @@ def create_monthly_trend_filter() -> html.Div:
         {"label": "Total Hours", "value": "total_hours"},
         {"label": "Unique Tracks", "value": "unique_tracks"},
         {"label": "Unique Artists", "value": "unique_artists"},
-        {"label": "Average Hours per Day", "value": "avg_hours_per_day"},
+        {
+            "label": "Average Hours per Day",
+            "value": "avg_hours_per_day",
+            "title": HELP["avg_hours_per_day"],
+        },
     ]
 
     return html.Div(
