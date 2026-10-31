@@ -171,8 +171,8 @@ def table_exists(con: Any, name: str) -> bool:
             "SELECT 1 FROM duckdb_tables() WHERE LOWER(table_name) = LOWER(?) "
             "UNION ALL SELECT 1 FROM duckdb_views() WHERE LOWER(view_name) = LOWER(?) LIMIT 1",
             [name, name],
-        ).fetchone()
-        return row is not None
+        ).fetchall()
+        return bool(row)
     except Exception:
         return False
 
@@ -197,7 +197,7 @@ def column_exists(con: Any, table: str, column: str) -> bool:
             "SELECT 1 FROM information_schema.columns "
             "WHERE LOWER(table_name) = LOWER(?) AND LOWER(column_name) = LOWER(?) LIMIT 1",
             [table, column],
-        ).fetchone()
-        return row is not None
+        ).fetchall()
+        return bool(row)
     except Exception:
         return False

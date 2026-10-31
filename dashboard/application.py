@@ -22,8 +22,14 @@ import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc  # type: ignore
 import duckdb
 import pandas as pd
-from dash import Dash, dcc, html
+from dash import Dash, _dash_renderer, dcc, html
 from dotenv import load_dotenv
+
+# dash-mantine-components 3 requires React 19, but Dash still loads React 18
+# by default, and the page renders blank with only a console error. Opt in to
+# 19 before any app is created.
+if int(dmc.__version__.split(".")[0]) >= 3:
+    _dash_renderer._set_react_version("19.2.4")
 
 from dashboard.callbacks.callbacks import register_callbacks
 from dashboard.components.filters import (

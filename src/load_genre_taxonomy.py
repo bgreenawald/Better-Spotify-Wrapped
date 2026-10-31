@@ -263,7 +263,7 @@ def load_genre_taxonomy(
                 FROM df_children c
                 ANTI JOIN dim_genres d ON d.slug = c.slug
                 """
-            ).fetchone()[0]
+            ).fetchall()[0][0]
             conn.execute(
                 """
                 INSERT INTO dim_genres (slug, name, level, active)
@@ -317,7 +317,7 @@ def load_genre_taxonomy(
             ANTI JOIN map_genre g
               ON g.source = m.source AND g.tag_raw = m.tag_raw
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """
@@ -370,7 +370,7 @@ def load_genre_taxonomy(
                     ANTI JOIN genre_hierarchy g
                       ON g.parent_genre_id = h.parent_genre_id AND g.child_genre_id = h.child_genre_id
                     """
-                ).fetchone()[0]
+                ).fetchall()[0][0]
                 conn.execute(
                     """
                     INSERT INTO genre_hierarchy (parent_genre_id, child_genre_id)

@@ -312,7 +312,7 @@ def compute_social_regions(
             has_genre_hierarchy = (
                 con.execute(
                     "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'genre_hierarchy'"
-                ).fetchone()[0]
+                ).fetchall()[0][0]
                 > 0
             )
 

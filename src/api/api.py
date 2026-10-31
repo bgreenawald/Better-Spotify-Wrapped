@@ -661,7 +661,7 @@ def populate_missing_track_isrcs(
             JOIN df_isrc u ON d.track_id = u.track_id
             WHERE d.track_isrc IS NULL AND u.isrc IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         # UPDATE with uniqueness check to avoid constraint violations
         conn.execute(
@@ -761,7 +761,7 @@ def populate_duration_and_explicit(
             JOIN df_updates u ON d.track_id = u.track_id
             WHERE d.duration_ms IS NULL AND u.duration_ms IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
         explicit_to_set = conn.execute(
             """
             SELECT COUNT(*)
@@ -769,7 +769,7 @@ def populate_duration_and_explicit(
             JOIN df_updates u ON d.track_id = u.track_id
             WHERE d.explicit IS NULL AND u.explicit IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """
@@ -883,7 +883,7 @@ def populate_track_albums(
             FROM df_albums a
             ANTI JOIN dim_albums d ON d.album_id = a.album_id
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         tracks_to_update = conn.execute(
             """
@@ -892,7 +892,7 @@ def populate_track_albums(
             JOIN df_track_album u ON d.track_id = u.track_id
             WHERE d.album_id IS NULL AND u.album_id IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """
@@ -1186,7 +1186,7 @@ def populate_track_metadata(
                         SELECT 1 FROM dim_tracks d2 WHERE d2.track_isrc = u.track_isrc
                   )
                 """
-            ).fetchone()[0]
+            ).fetchall()[0][0]
 
         duration_to_set = conn.execute(
             """
@@ -1195,7 +1195,7 @@ def populate_track_metadata(
             JOIN df_all u ON d.track_id = u.track_id
             WHERE d.duration_ms IS NULL AND u.duration_ms IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
         explicit_to_set = conn.execute(
             """
             SELECT COUNT(*)
@@ -1203,7 +1203,7 @@ def populate_track_metadata(
             JOIN df_all u ON d.track_id = u.track_id
             WHERE d.explicit IS NULL AND u.explicit IS NOT NULL
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         # Updates
         if not df_isrc.empty:
@@ -1324,7 +1324,7 @@ def populate_tracks_from_cached_albums(
             FROM df_tracks t
             ANTI JOIN dim_tracks d ON d.track_id = t.track_id
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         tracks_to_update = conn.execute(
             """
@@ -1336,7 +1336,7 @@ def populate_tracks_from_cached_albums(
                OR (d.explicit IS NULL AND u.explicit IS NOT NULL)
                OR (d.track_name IS NULL AND u.track_name IS NOT NULL)
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """
@@ -1592,7 +1592,7 @@ def populate_artist_genre_evidence_from_cache(
              AND t.tag_raw     = e.tag_raw
              AND t.tag_kind    = e.tag_kind
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """
@@ -1761,7 +1761,7 @@ def populate_artist_genres_from_cache(
             ANTI JOIN artist_genres ag
               ON ag.artist_id = l.artist_id AND ag.genre_id = l.genre_id
             """
-        ).fetchone()[0]
+        ).fetchall()[0][0]
 
         conn.execute(
             """

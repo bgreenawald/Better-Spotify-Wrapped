@@ -218,8 +218,8 @@ def get_filtered_plays(
                 row = con.execute(
                     "SELECT 1 FROM duckdb_tables() WHERE LOWER(schema_name) = LOWER(?) AND LOWER(table_name) = LOWER(?)",
                     [schema_part, table_part],
-                ).fetchone()
-                return row is not None
+                ).fetchall()
+                return bool(row)
             else:
                 df = con.execute(
                     "SELECT LOWER(table_name) as ln_table, LOWER(schema_name) as ln_schema FROM duckdb_tables()"

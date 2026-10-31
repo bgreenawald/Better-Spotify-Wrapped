@@ -121,7 +121,7 @@ def _ensure_user(conn: duckdb.DuckDBPyConnection, user_id: str) -> None:
     exists = conn.execute(
         "SELECT 1 FROM dim_users WHERE user_id = ? LIMIT 1",
         [user_id],
-    ).fetchone()
+    ).fetchall()
     if not exists:
         conn.execute(
             "INSERT INTO dim_users (user_id) VALUES (?)",
@@ -307,7 +307,7 @@ def load_history_into_fact_plays(
                 SELECT COUNT(*) FROM to_tracks t
                 ANTI JOIN dim_tracks d ON d.track_id = t.track_id
                 """
-            ).fetchone()[0]
+            ).fetchall()[0][0]
             existing_tracks = int(len(tracks_df) - inserted_tracks)
             conn.execute(
                 """
@@ -328,7 +328,7 @@ def load_history_into_fact_plays(
                 ANTI JOIN fact_plays f
                   ON f.user_id = p.user_id AND f.track_id = p.track_id AND f.played_at = p.played_at
                 """
-            ).fetchone()[0]
+            ).fetchall()[0][0]
             deduped_plays = int(len(plays_df) - inserted_plays)
 
             conn.execute(

@@ -79,8 +79,8 @@ def _scalar(con: duckdb.DuckDBPyConnection, sql: str) -> int:
     Returns:
         The value as an int, or 0 when the query returns no row.
     """
-    row = con.execute(sql).fetchone()
-    return int(row[0]) if row and row[0] is not None else 0
+    rows = con.execute(sql).fetchall()
+    return int(rows[0][0]) if rows and rows[0][0] is not None else 0
 
 
 def collect_status(db_path: str | Path) -> StatusReport:
@@ -140,7 +140,9 @@ def collect_status(db_path: str | Path) -> StatusReport:
         report.checks.append(Check(name="Tracks", value=f"{tracks:,}"))
 
         if plays:
-            span = con.execute("SELECT MIN(played_at), MAX(played_at) FROM fact_plays").fetchone()
+            span = con.execute("SELECT MIN(played_at), MAX(played_at) FROM fact_plays").fetchall()[
+                0
+            ]
             report.checks.append(
                 Check(name="Date range", value=f"{span[0]:%Y-%m-%d} to {span[1]:%Y-%m-%d}")
             )
