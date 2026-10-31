@@ -7,7 +7,8 @@ from typing import Any, Literal
 
 import pandas as pd
 
-from src.metrics.utils import column_exists, inclusive_end_bound, local_ts_sql
+from src.metrics.play_filter import PlayFilter, build_play_filter
+from src.metrics.utils import column_exists
 
 Mode = Literal["tracks", "artists", "genres"]
 
@@ -27,125 +28,21 @@ class RegionItem:
     top_artists: list[str] | None = None
 
 
-def _register_list_param(con, name: str, values: Iterable[str] | None) -> str:
-    """Register a small list as a temp relation and return its table name."""
-    if not values:
-        return ""
-    df = pd.DataFrame({"val": list(values)})
-    relname = f"tmp_{name}"
-    with contextlib.suppress(Exception):
-        con.unregister(relname)
-    con.register(relname, df)
-    return relname
-
-
-def _base_plays_sql(
-    *,
-    users_rel: str,
-    exclude_december: bool,
-    remove_incognito: bool,
-    rel_tracks: str,
-    rel_artists: str,
-    rel_albums: str,
-    rel_genres: str,
-    has_genre_hierarchy: bool,
-    date_clause: str = "",
-) -> str:
-    """Build the base plays CTE.
+def _base_plays_sql(play_filter: PlayFilter) -> str:
+    """The "WITH base AS (...)" prefix: the filtered plays, one row each.
 
     Args:
-        users_rel: Temp relation holding the user ids.
-        exclude_december: Drop December plays.
-        remove_incognito: Drop private-session plays.
-        rel_tracks: Temp relation of excluded track names, or "".
-        rel_artists: Temp relation of excluded artist names, or "".
-        rel_albums: Temp relation of excluded album names, or "".
-        rel_genres: Temp relation of excluded genre names, or "".
-        has_genre_hierarchy: Whether genre_hierarchy is available.
-        date_clause: Extra predicates, each already prefixed with " AND ",
-            holding one positional parameter per placeholder. Passed in rather
-            than string-replaced into the finished SQL: the caller used to do
-            .replace("WHERE ", ..., 1), which worked only because this function
-            happened to emit exactly one WHERE first, and any refactor would
-            have silently dropped the date filter and misaligned the params.
+        play_filter: From `build_play_filter`; its params bind to this SQL.
 
     Returns:
-        The "WITH base AS (...)" prefix.
+        The CTE prefix, to be followed by more CTEs or a SELECT.
     """
-    # Build optional WHERE fragments
-    filters = [
-        f"p.user_id IN (SELECT val FROM {users_rel})",
-        "COALESCE(p.skipped, FALSE) = FALSE",
-        "COALESCE(p.duration_ms, 0) > 0",
-        "COALESCE(p.reason_start, 'unknown') <> 'unknown'",
-        "COALESCE(p.reason_end, 'unknown') <> 'unknown'",
-    ]
-    if exclude_december:
-        filters.append(f"EXTRACT(MONTH FROM {local_ts_sql('p.played_at')}) <> 12")
-    if remove_incognito:
-        filters.append("COALESCE(p.incognito_mode, FALSE) = FALSE")
-
-    extra_exclusions: list[str] = []
-    if rel_tracks:
-        extra_exclusions.append(
-            f"LOWER(COALESCE(t.track_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_tracks})"
-        )
-    if rel_artists:
-        extra_exclusions.append(
-            f"LOWER(COALESCE(ar.artist_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_artists})"
-        )
-    if rel_albums:
-        extra_exclusions.append(
-            f"LOWER(COALESCE(al.album_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_albums})"
-        )
-    # Genre exclusions (by name) via artist_genres + genre_hierarchy when present
-    if rel_genres:
-        genre_exclusion_sql = (
-            "NOT EXISTS (\n"
-            "  SELECT 1\n"
-            "  FROM bridge_track_artists b\n"
-            "  JOIN artist_genres ag ON ag.artist_id = b.artist_id\n"
-            "  JOIN dim_genres g ON g.genre_id = ag.genre_id\n"
-            "  WHERE b.role = 'primary' AND b.track_id = p.track_id\n"
-            f"    AND lower(g.name) IN (SELECT lower(val) FROM {rel_genres})\n"
-            ")"
-        )
-        if has_genre_hierarchy:
-            genre_exclusion_sql = (
-                "NOT EXISTS (\n"
-                "  SELECT 1\n"
-                "  FROM bridge_track_artists b\n"
-                "  JOIN artist_genres ag ON ag.artist_id = b.artist_id\n"
-                "  JOIN dim_genres g ON g.genre_id = ag.genre_id\n"
-                "  LEFT JOIN genre_hierarchy gh ON gh.child_genre_id = g.genre_id\n"
-                "  LEFT JOIN dim_genres pg ON pg.genre_id = gh.parent_genre_id\n"
-                "  WHERE b.role = 'primary' AND b.track_id = p.track_id\n"
-                f"    AND (lower(g.name) IN (SELECT lower(val) FROM {rel_genres})\n"
-                f"         OR lower(COALESCE(pg.name, '')) IN (SELECT lower(val) FROM {rel_genres}))\n"
-                ")"
-            )
-        extra_exclusions.append(genre_exclusion_sql)
-
-    where_clause = " AND\n          ".join(filters + extra_exclusions)
-
-    # Build JOINs, including albums only if album exclusions are provided
-    joins = [
-        "LEFT JOIN dim_tracks t ON t.track_id = p.track_id",
-        # One row per track; see the note in preprocessing.get_filtered_plays.
-        "LEFT JOIN v_primary_artist_per_track b ON b.track_id = p.track_id",
-        "LEFT JOIN dim_artists ar ON ar.artist_id = b.artist_id",
-    ]
-    if rel_albums:
-        joins.append("LEFT JOIN dim_albums al ON al.album_id = t.album_id")
-
-    joins_sql = "\n        ".join(joins)
-
     return (
         "WITH base AS (\n"
         "  SELECT p.user_id, p.track_id, p.played_at\n"
         "  FROM fact_plays p\n"
-        f"  {joins_sql}\n"
-        f"  WHERE {where_clause}{date_clause}\n"
+        f"  {play_filter.joins}\n"
+        f"  WHERE {play_filter.where}\n"
         ")\n"
     )
 
@@ -244,15 +141,6 @@ def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool =
     )
 
 
-def _build_users_rel(con, users: Iterable[str]) -> str:
-    df = pd.DataFrame({"val": list(users)})
-    rel = "tmp_users"
-    with contextlib.suppress(Exception):
-        con.unregister(rel)
-    con.register(rel, df)
-    return rel
-
-
 def compute_social_regions(
     *,
     con: Any,
@@ -281,52 +169,35 @@ def compute_social_regions(
     if len(users) != len(set(users)):
         raise ValueError("users must contain 2 or 3 unique user ids")
 
-    # Prepare parameter relations
-    users_rel = _build_users_rel(con, users)
-    rel_tracks = _register_list_param(con, "excluded_tracks", excluded_tracks)
-    rel_artists = _register_list_param(con, "excluded_artists", excluded_artists)
-    rel_albums = _register_list_param(con, "excluded_albums", excluded_albums)
-    rel_genres = _register_list_param(con, "excluded_genres", excluded_genres)
+    play_filter = build_play_filter(
+        con,
+        user_ids=users,
+        start_date=start,
+        end_date=end,
+        exclude_december=exclude_december,
+        remove_incognito=remove_incognito,
+        excluded_tracks=list(excluded_tracks or []),
+        excluded_artists=list(excluded_artists or []),
+        excluded_albums=list(excluded_albums or []),
+        excluded_genres=list(excluded_genres or []),
+        join_albums=False,
+    )
+    base = _base_plays_sql(play_filter)
+    params = play_filter.params
 
     # Resolve display names for selected users
     try:
-        labels_sql = f"SELECT val as user_id, COALESCE(d.display_name, val) AS label FROM {users_rel} u LEFT JOIN dim_users d ON d.user_id = u.val"
-        labels_df = con.execute(labels_sql).df()
-        user_labels = {str(r.user_id): str(r.label) for r in labels_df.itertuples(index=False)}
+        labels_df = con.execute(
+            "SELECT user_id, COALESCE(display_name, user_id) AS label FROM dim_users "
+            f"WHERE user_id IN ({', '.join('?' for _ in users)})",
+            list(users),
+        ).df()
+        user_labels = {str(u): str(u) for u in users}
+        user_labels.update(
+            {str(r.user_id): str(r.label) for r in labels_df.itertuples(index=False)}
+        )
     except Exception:
         user_labels = {str(u): str(u) for u in users}
-
-    # Register date bounds if provided
-    params: list[Any] = []
-    date_clause = ""
-    if start is not None:
-        date_clause += f" AND {local_ts_sql('p.played_at')} >= ?"
-        params.append(pd.to_datetime(start).to_pydatetime())
-    if end is not None:
-        date_clause += f" AND {local_ts_sql('p.played_at')} <= ?"
-        params.append(inclusive_end_bound(end).to_pydatetime())
-
-    has_genre_hierarchy = False
-    if rel_genres:
-        with contextlib.suppress(Exception):
-            has_genre_hierarchy = (
-                con.execute(
-                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'genre_hierarchy'"
-                ).fetchall()[0][0]
-                > 0
-            )
-
-    base = _base_plays_sql(
-        users_rel=users_rel,
-        exclude_december=exclude_december,
-        remove_incognito=remove_incognito,
-        rel_tracks=rel_tracks,
-        rel_artists=rel_artists,
-        rel_albums=rel_albums,
-        rel_genres=rel_genres,
-        has_genre_hierarchy=has_genre_hierarchy,
-        date_clause=date_clause,
-    )
 
     ranks = _ranks_sql(
         mode,
@@ -353,9 +224,7 @@ def compute_social_regions(
         }
 
     # Build per-user rankings and sets
-    per_user = {u: df[df.user_id == u].copy() for u in users}
-    for u in users:
-        per_user[u].sort_values(["rnk", "entity_name"], inplace=True)
+    per_user = {u: df[df.user_id == u].sort_values(["rnk", "entity_name"]) for u in users}
 
     # Build per-user entity sets for strict Venn totals
     entity_sets: dict[str, set[str]] = {

@@ -15,11 +15,11 @@ import pandas as pd
 import pytest
 
 from src.db_ingest import (
-    _extract_spotify_track_id,
     _to_timestamp,
     load_history_into_fact_plays,
 )
 from src.io import load_spotify_history
+from src.metrics.utils import extract_track_id
 
 DDL_PATH = Path(__file__).resolve().parents[1] / "DDL.sql"
 
@@ -64,17 +64,20 @@ def test_to_timestamp_rejects_garbage() -> None:
         (None, None),
         ("", None),
         ("spotify:episode:pod1", None),
+        ("  spotify:track:abc123  ", "abc123"),
+        ("https://open.spotify.com/track/xyz789/", "xyz789"),
+        ("uri:1", None),
         ("garbage", None),
     ],
 )
-def test_extract_spotify_track_id(uri, expected) -> None:
+def test_extract_track_id(uri, expected) -> None:
     """Both URI forms parse; anything else is None."""
-    assert _extract_spotify_track_id(uri) == expected
+    assert extract_track_id(uri) == expected
 
 
 def test_extract_spotify_track_id_handles_nan() -> None:
     """NaN is truthy, so `if not uri` let it reach .startswith()."""
-    assert _extract_spotify_track_id(float("nan")) is None
+    assert extract_track_id(float("nan")) is None
 
 
 # --------------------------------------------------------------------------

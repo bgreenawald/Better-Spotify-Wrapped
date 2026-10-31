@@ -1,14 +1,15 @@
 from __future__ import annotations
 
-import contextlib
 import datetime as dt
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 
 import duckdb
+import numpy as np
 import pandas as pd
 
-from src.metrics.utils import inclusive_end_bound, local_ts_sql
+from src.metrics.play_filter import build_play_filter
+from src.metrics.utils import ARTIST_GENRE_LABELS_SQL, local_ts_sql
 
 logger = logging.getLogger(__name__)
 
@@ -130,41 +131,7 @@ def filter_songs(
     return history_df.loc[mask].copy()
 
 
-# --- DuckDB-backed filtering (migration path) ---
-
-
-def _to_date(v: object) -> dt.datetime | None:
-    if v is None:
-        return None
-    if isinstance(v, pd.Timestamp):
-        return v.to_pydatetime()
-    try:
-        ts = pd.to_datetime(v, errors="coerce")
-        if pd.isna(ts):
-            return None
-        return ts.to_pydatetime()
-    except Exception:
-        return None
-
-
-def _register_list_param(
-    con: duckdb.DuckDBPyConnection, name: str, values: Iterable[str] | None
-) -> str:
-    """Register a small list as a temp relation and return its table name.
-
-    DuckDB does not support array parameters in the same way as some drivers.
-    For optional exclusion lists, we register a tiny one-column table that can
-    be left-joined or used in `IN (SELECT ...)` clauses.
-    """
-    if not values:
-        return ""
-    df = pd.DataFrame({"val": list(values)})
-    relname = f"tmp_{name}"
-    # Overwrite if already present in this connection
-    with contextlib.suppress(Exception):
-        con.unregister(relname)
-    con.register(relname, df)
-    return relname
+# --- DuckDB-backed filtering ---
 
 
 def get_filtered_plays(
@@ -182,19 +149,18 @@ def get_filtered_plays(
 ) -> pd.DataFrame:
     """Fetch filtered plays for a user from DuckDB, returning a pandas DataFrame.
 
-    This function is the DB-backed analog to `filter_songs` and is designed to
-    evolve into the primary code path. It returns columns compatible with the
-    current pandas pipeline where possible:
+    Which plays count is decided by `build_play_filter`, the same builder the
+    Social tab uses. Returned columns:
 
-    - `ts` (TIMESTAMP): play time
+    - `ts` (TIMESTAMP): play time, in display-local time
     - `ms_played` (INT): duration_ms
     - `spotify_track_uri` (TEXT): synthesized `spotify:track:{track_id}`
     - `master_metadata_track_name` (TEXT): from dim_tracks.track_name
     - `master_metadata_album_artist_name` (TEXT, nullable): primary artist name
     - `master_metadata_album_album_name` (TEXT, nullable): album name
     - `artist_id` (TEXT, nullable)
-    - `artist_genres` (ARRAY/TUPLE placeholder): currently empty tuple; replace when genre dims populated
-    - `reason_start`, `reason_end`, `skipped`, `incognito_mode`
+    - `artist_genres` (tuple): "Child (Parent)" labels for the primary artist
+    - `reason_start`, `reason_end`, `skipped`, `incognito_mode`, `track_id`
 
     Notes:
     - Excluding by artists/albums requires populated `bridge_track_artists` and
@@ -202,114 +168,26 @@ def get_filtered_plays(
     - Excluding by genres uses `artist_genres` + `dim_genres.name`. If unpopulated,
       no rows are excluded.
     """
-    s_date = _to_date(start_date)
-    e_date = _to_date(end_date)
-
-    # Register small exclusion lists as temp relations
-    rel_tracks = _register_list_param(con, "excluded_tracks", excluded_tracks)
-    rel_artists = _register_list_param(con, "excluded_artists", excluded_artists)
-    rel_albums = _register_list_param(con, "excluded_albums", excluded_albums)
-    rel_genres = _register_list_param(con, "excluded_genres", excluded_genres)
-
-    def _table_exists(name: str) -> bool:
-        try:
-            if "." in name:
-                schema_part, table_part = name.split(".", 1)
-                row = con.execute(
-                    "SELECT 1 FROM duckdb_tables() WHERE LOWER(schema_name) = LOWER(?) AND LOWER(table_name) = LOWER(?)",
-                    [schema_part, table_part],
-                ).fetchall()
-                return bool(row)
-            else:
-                df = con.execute(
-                    "SELECT LOWER(table_name) as ln_table, LOWER(schema_name) as ln_schema FROM duckdb_tables()"
-                ).df()
-                lower_name = name.lower()
-                return any(lower_name == row.ln_table for row in df.itertuples())
-        except Exception:
-            return False
+    play_filter = build_play_filter(
+        con,
+        user_ids=[user_id],
+        start_date=start_date,
+        end_date=end_date,
+        exclude_december=exclude_december,
+        remove_incognito=remove_incognito,
+        excluded_tracks=excluded_tracks,
+        excluded_artists=excluded_artists,
+        excluded_albums=excluded_albums,
+        excluded_genres=excluded_genres,
+    )
 
     # played_at is stored as naive UTC. Bucketing and filtering both happen in
     # display-local time, so a late-evening play is not pushed into the next
     # day, month or year. DISPLAY_TIMEZONE=UTC restores the old behavior.
-    local_ts = local_ts_sql("p.played_at")
-
-    filters = ["p.user_id = ?"]
-    params: list[object] = [user_id]
-    if s_date is not None:
-        filters.append(f"{local_ts} >= ?")
-        params.append(s_date)
-    if e_date is not None:
-        filters.append(f"{local_ts} <= ?")
-        params.append(inclusive_end_bound(e_date))
-    if exclude_december:
-        filters.append(f"EXTRACT(month FROM {local_ts}) <> 12")
-    # Require duration_ms > 0, excluding NULLs
-    filters.append("COALESCE(p.duration_ms, 0) > 0")
-    filters.append("COALESCE(p.reason_start, 'unknown') <> 'unknown'")
-    filters.append("COALESCE(p.reason_end, 'unknown') <> 'unknown'")
-    # A skipped play is not a listen: in the live data their median listening
-    # time is ~10s against ~200s for the rest. The social and legacy filters
-    # already excluded them, so including them here made the same conceptual
-    # filter mean different things on different tabs.
-    filters.append("COALESCE(p.skipped, false) = false")
-    if remove_incognito:
-        filters.append("COALESCE(p.incognito_mode, false) = false")
-    # Optional name-based exclusions. Compared case-insensitively, so an
-    # exclusion typed in any case works the same here as it does in social.
-    extra_where = []
-    if rel_tracks:
-        extra_where.append(
-            f"LOWER(COALESCE(t.track_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_tracks})"
-        )
-    if rel_artists:
-        extra_where.append(
-            f"LOWER(COALESCE(ar.artist_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_artists})"
-        )
-    if rel_albums:
-        extra_where.append(
-            f"LOWER(COALESCE(al.album_name, '')) NOT IN (SELECT LOWER(val) FROM {rel_albums})"
-        )
-    # Global genre exclusion via artist_genres, honoring parent mappings
-    if rel_genres and _table_exists("dim_genres"):
-        has_ag = _table_exists("artist_genres") and _table_exists("bridge_track_artists")
-        clauses: list[str] = []
-        # Normalize comparison to lower-case to avoid case mismatches
-        has_hier = _table_exists("genre_hierarchy")
-        if has_ag:
-            # Exclude tracks whose primary artist has an excluded child or parent genre
-            if has_hier:
-                clauses.append(
-                    "SELECT b.track_id FROM bridge_track_artists b "
-                    "JOIN artist_genres ag ON ag.artist_id = b.artist_id "
-                    "JOIN dim_genres g ON g.genre_id = ag.genre_id "
-                    "WHERE b.role = 'primary' AND ("
-                    f"lower(g.name) IN (SELECT lower(val) FROM {rel_genres})"
-                    " OR EXISTS ("
-                    "   SELECT 1 FROM genre_hierarchy gh "
-                    "   JOIN dim_genres pg ON pg.genre_id = gh.parent_genre_id "
-                    "   WHERE gh.child_genre_id = ag.genre_id "
-                    f"     AND lower(pg.name) IN (SELECT lower(val) FROM {rel_genres})"
-                    " ) )"
-                )
-            else:
-                clauses.append(
-                    "SELECT b.track_id FROM bridge_track_artists b "
-                    "JOIN artist_genres ag ON ag.artist_id = b.artist_id "
-                    "JOIN dim_genres g ON g.genre_id = ag.genre_id "
-                    "WHERE b.role = 'primary' AND "
-                    f"lower(g.name) IN (SELECT lower(val) FROM {rel_genres})"
-                )
-        if clauses:
-            union_subq = " UNION ".join(clauses)
-            extra_where.append("p.track_id NOT IN (" + union_subq + ")")
-
-    where_clause = " AND \n            ".join(filters + extra_where)
-
     sql = f"""
         WITH plays AS (
             SELECT
-                {local_ts} AS ts,
+                {local_ts_sql("p.played_at")} AS ts,
                 p.duration_ms AS ms_played,
                 p.reason_start,
                 p.reason_end,
@@ -318,45 +196,12 @@ def get_filtered_plays(
                 p.track_id,
                 t.track_name,
                 t.album_id,
-                -- Normalize artist_id: trim and strip any URI prefix like 'spotify:artist:'
-                REGEXP_REPLACE(TRIM(ar.artist_id), '.*:', '') AS artist_id,
+                ar.artist_id,
                 ar.artist_name,
                 al.album_name
             FROM fact_plays p
-            LEFT JOIN dim_tracks t ON t.track_id = p.track_id
-            -- v_primary_artist_per_track, not the raw bridge: the DDL's PK is
-            -- (track_id, artist_id, role), so two 'primary' rows for one track
-            -- are permitted and would duplicate every play of it. The view
-            -- picks exactly one. Ingest writes only one today, so this is a
-            -- guard rather than a live fix.
-            LEFT JOIN v_primary_artist_per_track b ON b.track_id = p.track_id
-            LEFT JOIN dim_artists ar ON ar.artist_id = b.artist_id
-            LEFT JOIN dim_albums al ON al.album_id = t.album_id
-            WHERE {where_clause}
-        ), artist_genres_agg AS (
-            -- Build formatted artist genres as "Child (Parent1, Parent2)" when parents exist;
-            -- otherwise just the genre name. De-duplicate labels per artist.
-            WITH parent_map AS (
-                SELECT gh.child_genre_id,
-                       STRING_AGG(DISTINCT pg.name, ', ' ORDER BY pg.name) AS parent_names
-                FROM genre_hierarchy gh
-                JOIN dim_genres pg ON pg.genre_id = gh.parent_genre_id
-                WHERE COALESCE(pg.active, TRUE)
-                GROUP BY gh.child_genre_id
-            ), labels AS (
-                SELECT DISTINCT TRIM(ag.artist_id) AS artist_id,
-                       CASE
-                           WHEN COALESCE(pm.parent_names, '') = '' THEN g.name
-                           ELSE (g.name || ' (' || pm.parent_names || ')')
-                       END AS label
-                FROM artist_genres ag
-                JOIN dim_genres g ON g.genre_id = ag.genre_id
-                LEFT JOIN parent_map pm ON pm.child_genre_id = g.genre_id
-                WHERE COALESCE(g.active, TRUE)
-            )
-            SELECT artist_id, list(label) AS artist_genres
-            FROM labels
-            GROUP BY artist_id
+            {play_filter.joins}
+            WHERE {play_filter.where}
         )
         SELECT
             p.ts,
@@ -366,53 +211,22 @@ def get_filtered_plays(
             p.skipped,
             p.incognito_mode,
             p.track_id,
-            p.track_name,
+            'spotify:track:' || p.track_id AS spotify_track_uri,
+            p.track_name AS master_metadata_track_name,
             p.artist_id,
-            p.artist_name,
-            p.album_name,
+            p.artist_name AS master_metadata_album_artist_name,
+            p.album_name AS master_metadata_album_album_name,
             aga.artist_genres
         FROM plays p
-        LEFT JOIN artist_genres_agg aga ON aga.artist_id = p.artist_id
+        LEFT JOIN ({ARTIST_GENRE_LABELS_SQL}) aga ON aga.artist_id = p.artist_id
     """
 
-    df = con.execute(sql, params).df()
+    df = con.execute(sql, play_filter.params).df()
 
-    # Synthesize legacy-compatible columns for current UI/metrics. This must
-    # run for an empty result too: it used to be skipped when nothing matched,
-    # so a year with no plays came back under the raw SQL names and every
-    # caller reading `master_metadata_*` raised KeyError.
-    df["spotify_track_uri"] = df["track_id"].apply(
-        lambda x: f"spotify:track:{x}" if pd.notna(x) else None
-    )
-    df.rename(
-        columns={
-            "track_name": "master_metadata_track_name",
-            "artist_name": "master_metadata_album_artist_name",
-            "album_name": "master_metadata_album_album_name",
-        },
-        inplace=True,
-    )
-    # Normalize list/array to tuples for downstream stability
-    if "artist_genres" not in df.columns:
-        df["artist_genres"] = [() for _ in range(len(df))]
-    else:
-
-        def _to_tuple(v):
-            try:
-                if v is None:
-                    return ()
-                if isinstance(v, list | tuple | set):
-                    return tuple(v)
-                if hasattr(v, "__iter__") and not isinstance(v, str | bytes | dict):
-                    return tuple(v)
-            except (TypeError, ValueError):
-                pass  # Not iterable after all; fall through to the default.
-            return ()
-
-        df["artist_genres"] = df["artist_genres"].apply(_to_tuple)
-
-    # Ensure dtypes are pandas-friendly
-    if "ts" in df.columns:
-        df["ts"] = pd.to_datetime(df["ts"], errors="coerce")
-
+    # Genres arrive as lists, or missing (None/NA) for an artist with none;
+    # tuples keep them hashable for the pandas operations downstream.
+    df["artist_genres"] = [
+        tuple(v) if isinstance(v, list | tuple | np.ndarray) else () for v in df["artist_genres"]
+    ]
+    df["ts"] = pd.to_datetime(df["ts"], errors="coerce")
     return df

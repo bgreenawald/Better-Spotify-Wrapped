@@ -1,13 +1,29 @@
-import contextlib
+from __future__ import annotations
+
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from src.metrics.albums import gini_coefficient, normalized_entropy, shannon_entropy
-from src.metrics.utils import column_exists
+from src.metrics.utils import (
+    column_exists,
+    duck_connection,
+    primary_artist_plays_sql,
+    register_temp,
+    top_names_sql,
+    track_play_counts,
+)
 
-from .utils import extract_track_id
+GENRE_TREND_COLUMNS = [
+    "month",
+    "genre",
+    "month_plays",
+    "play_count",
+    "percentage",
+    "top_artists",
+    "rank",
+]
 
 
 def get_listening_time_by_month(
@@ -30,6 +46,7 @@ def get_listening_time_by_month(
             - month (str): Year-month in 'YYYY-MM' format
             - unique_tracks (int): Number of unique tracks
             - unique_artists (int): Number of unique artists
+            - plays (int), avg_completion_pct (float)
             - total_hours (float): Total listening time in hours
             - avg_hours_per_day (float): Average listening time per day
     """
@@ -45,35 +62,13 @@ def get_listening_time_by_month(
             ]
         )
 
-    # Require DuckDB backend
-    if con is None and db_path is None:
-        raise ValueError("get_listening_time_by_month requires a DuckDB connection or db_path.")
-
-    close_conn = False
-    if con is None:
-        import duckdb  # type: ignore
-
-        con = duckdb.connect(str(db_path))
-        close_conn = True
-
-    try:
-        mcols = [
-            "ts",
-            "ms_played",
-            "master_metadata_track_name",
-            "master_metadata_album_artist_name",
-        ]
-        for extra in ("track_id", "artist_id"):
-            if extra in filtered_df.columns:
-                mcols.append(extra)
-        df = filtered_df[mcols].copy()
-        for extra in ("track_id", "artist_id"):
-            if extra not in df.columns:
-                df[extra] = None
-        rel = "df_monthly_in"
-        with contextlib.suppress(Exception):
-            con.unregister(rel)
-        con.register(rel, df)
+    with duck_connection(con, db_path) as con:
+        df = filtered_df[
+            ["ts", "ms_played", "master_metadata_track_name", "master_metadata_album_artist_name"]
+        ].copy()
+        for optional in ("track_id", "artist_id"):
+            df[optional] = filtered_df[optional] if optional in filtered_df.columns else None
+        rel = register_temp(con, "df_monthly_in", df)
 
         has_tracks = column_exists(con, "dim_tracks", "track_isrc")
         isrc_join = "LEFT JOIN dim_tracks dt ON dt.track_id = p.track_id" if has_tracks else ""
@@ -91,7 +86,7 @@ def get_listening_time_by_month(
                 -- recordings (ISRC, falling back to track_id) and distinct
                 -- artist ids. Counting distinct names merged two different
                 -- songs sharing a title and split an artist who was renamed.
-                SELECT strftime(p.ts, '%Y-%m') AS month,
+                SELECT CAST(DATE_TRUNC('month', p.ts) AS DATE) AS month_start,
                        p.ms_played,
                        {recording_key} AS recording_key,
                        {track_length} AS track_length_ms,
@@ -100,7 +95,7 @@ def get_listening_time_by_month(
                 FROM {rel} p
                 {isrc_join}
             ), monthly AS (
-                SELECT month,
+                SELECT month_start,
                        SUM(ms_played) AS ms_played,
                        COUNT(DISTINCT recording_key) AS unique_tracks,
                        COUNT(DISTINCT artist_key) AS unique_artists,
@@ -126,35 +121,29 @@ def get_listening_time_by_month(
                 -- range. Dividing by the full calendar month made the first
                 -- and current months read low, since only part of them is
                 -- covered by the data.
-                SELECT m.month,
+                SELECT m.month_start,
                        CAST(DATE_DIFF('day',
-                           GREATEST(
-                               CAST(strptime(m.month || '-01', '%Y-%m-%d') AS DATE),
-                               b.first_day
-                           ),
+                           GREATEST(m.month_start, b.first_day),
                            LEAST(
-                               CAST(strptime(m.month || '-01', '%Y-%m-%d') AS DATE)
-                                   + INTERVAL 1 MONTH - INTERVAL 1 DAY,
+                               CAST(m.month_start + INTERVAL 1 MONTH - INTERVAL 1 DAY AS DATE),
                                b.last_day
                            )
                        ) + 1 AS INTEGER) AS days_observed
                 FROM monthly m CROSS JOIN bounds b
             )
-            SELECT m.month,
+            SELECT strftime(m.month_start, '%Y-%m') AS month,
                    m.unique_tracks,
                    m.unique_artists,
                    m.plays,
                    ROUND(100.0 * m.avg_completion, 1) AS avg_completion_pct,
                    ROUND(m.ms_played / (1000.0 * 60.0 * 60.0), 2) AS total_hours,
-                   ROUND((m.ms_played / (1000.0 * 60.0 * 60.0)) / NULLIF(d.days_observed, 0), 2) AS avg_hours_per_day
+                   ROUND((m.ms_played / (1000.0 * 60.0 * 60.0)) / NULLIF(d.days_observed, 0), 2)
+                       AS avg_hours_per_day
             FROM monthly m
-            JOIN days d USING (month)
-            ORDER BY m.month
+            JOIN days d USING (month_start)
+            ORDER BY m.month_start
         """
         return con.execute(sql).df().reset_index(drop=True)
-    finally:
-        if close_conn:
-            con.close()
 
 
 def get_genre_trends(
@@ -175,114 +164,72 @@ def get_genre_trends(
 
     Args:
         filtered_df (pd.DataFrame): Filtered Spotify listening history. Must contain
-            'ts' and 'spotify_track_uri' columns.
+            'ts' and 'track_id' (or 'spotify_track_uri') columns.
         db_path: Optional DuckDB database path (if `con` not provided).
         con: Optional DuckDB connection to use.
+        min_month_plays: Drop months whose genre-tagged plays fall below this.
 
     Returns:
         pd.DataFrame: Genre trends with columns:
             - month (str): 'YYYY-MM'
             - genre (str)
+            - month_plays (int): genre-tagged plays in the month
             - play_count (int)
-            - percentage (float)
+            - percentage (float): share of the month's genre-tagged plays
             - top_artists (str)
-            - rank (float): Rank of genre by plays within month
+            - rank (int): dense rank of genre by plays within month
     """
-
-    use_duckdb = (con is not None) or (db_path is not None)
-    if not use_duckdb:
-        raise ValueError("get_genre_trends requires a DuckDB connection or db_path.")
-
-    try:
-        import duckdb  # type: ignore
-    except Exception as exc:  # pragma: no cover - optional dependency
-        raise RuntimeError("DuckDB backend requested, but duckdb is not installed.") from exc
-
-    close_conn = False
-    if con is None:
-        con = duckdb.connect(str(db_path))
-        close_conn = True
-
-    try:
-        df = filtered_df.copy()
-        df["month"] = df["ts"].dt.strftime("%Y-%m")
-        # Prefer existing track_id to avoid repeated URI parsing
-        if "track_id" in df.columns:
-            tid = df["track_id"].astype("string")
-        elif "spotify_track_uri" in df.columns:
-            tid = df.get("spotify_track_uri").apply(extract_track_id).astype("string")
-        else:
-            tid = pd.Series([pd.NA] * len(df), dtype="string")
-        df["track_id"] = tid
-        plays = (
-            df.dropna(subset=["track_id"])  # type: ignore[arg-type]
-            .groupby(["month", "track_id"])  # type: ignore[list-item]
-            .size()
-            .reset_index(name="play_count")
+    with duck_connection(con, db_path) as con:
+        if filtered_df.empty:
+            return pd.DataFrame(columns=GENRE_TREND_COLUMNS)
+        plays = track_play_counts(
+            filtered_df.assign(month=filtered_df["ts"].dt.strftime("%Y-%m")), by=("month",)
         )
-
         if plays.empty:
-            return pd.DataFrame(
-                columns=[
-                    "month",
-                    "genre",
-                    "month_plays",
-                    "play_count",
-                    "percentage",
-                    "top_artists",
-                    "rank",
-                ]
-            )
+            return pd.DataFrame(columns=GENRE_TREND_COLUMNS)
 
-        with contextlib.suppress(Exception):
-            con.unregister("df_plays")  # type: ignore[attr-defined]
-        con.register("df_plays", plays)
-        # One-pass SQL: compute per-month genre plays, percentage, rank, and top artists
-        sql = """
-            WITH primary_artist AS (
-                SELECT track_id, artist_id
-                FROM v_primary_artist_per_track
-            ),
-            genre_artist_month AS (
+        rel = register_temp(con, "df_plays", plays)
+        plays_sql = primary_artist_plays_sql(rel, plays)
+        # One pass: per (month, genre, artist) plays, from which the genre
+        # totals, percentages, ranks and top artists are all derived.
+        sql = f"""
+            WITH genre_artist_month AS (
                 SELECT p.month,
                        g.name AS genre,
                        a.artist_name AS artist,
                        SUM(p.play_count) AS artist_plays
-                FROM df_plays p
-                JOIN primary_artist pa ON pa.track_id = p.track_id
-                JOIN dim_artists a ON a.artist_id = pa.artist_id
-                JOIN artist_genres ag ON ag.artist_id = pa.artist_id
+                FROM {plays_sql} p
+                JOIN dim_artists a ON a.artist_id = p.artist_id
+                JOIN artist_genres ag ON ag.artist_id = p.artist_id
                 JOIN dim_genres g ON g.genre_id = ag.genre_id
                 GROUP BY 1, 2, 3
             ),
-            genre_month AS (
-                SELECT month, genre, SUM(artist_plays) AS play_count
+            artist_ranked AS (
+                SELECT *,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY month, genre ORDER BY artist_plays DESC, artist
+                       ) AS rn
                 FROM genre_artist_month
+            ),
+            genre_month AS (
+                SELECT month, genre,
+                       SUM(artist_plays) AS play_count,
+                       {top_names_sql("artist", "artist_plays")}
+                           FILTER (WHERE rn <= 2) AS top_artists
+                FROM artist_ranked
                 GROUP BY 1, 2
             ),
             monthly_totals AS (
                 SELECT month, SUM(play_count) AS total_plays
                 FROM genre_month
                 GROUP BY 1
-            ),
-            artist_ranked AS (
-                SELECT month, genre, artist, artist_plays,
-                       ROW_NUMBER() OVER (PARTITION BY month, genre ORDER BY artist_plays DESC, artist) AS rn
-                FROM genre_artist_month
-            ),
-            top2 AS (
-                SELECT month, genre,
-                       STRING_AGG(artist || ' (' || CAST(artist_plays AS BIGINT) || ' plays)', ', ' ORDER BY rn) AS top_artists
-                FROM artist_ranked
-                WHERE rn <= 2
-                GROUP BY 1,2
             )
             SELECT gm.month,
                    gm.genre,
                    CAST(mt.total_plays AS BIGINT) AS month_plays,
                    CAST(gm.play_count AS BIGINT) AS play_count,
                    ROUND((gm.play_count::DOUBLE / NULLIF(mt.total_plays, 0)) * 100, 2) AS percentage,
-                   COALESCE(t2.top_artists, '') AS top_artists,
+                   COALESCE(gm.top_artists, '') AS top_artists,
                    -- Dense rank with no tiebreaker in the window, so genuinely
                    -- tied entities share a rank. Adding a unique tiebreaker here
                    -- made DENSE_RANK behave exactly like ROW_NUMBER, so ties
@@ -290,28 +237,13 @@ def get_genre_trends(
                    DENSE_RANK() OVER (PARTITION BY gm.month ORDER BY gm.play_count DESC) AS rank
             FROM genre_month gm
             JOIN monthly_totals mt USING (month)
-            LEFT JOIN top2 t2 ON t2.month = gm.month AND t2.genre = gm.genre
+            WHERE mt.total_plays >= ?
             ORDER BY gm.month, gm.play_count DESC, gm.genre
         """
-        out = con.execute(sql).df()
-        if not out.empty and min_month_plays > 0:
-            out = out[out["month_plays"] >= int(min_month_plays)].reset_index(drop=True)
-        if out.empty:
-            return pd.DataFrame(
-                columns=[
-                    "month",
-                    "genre",
-                    "month_plays",
-                    "play_count",
-                    "percentage",
-                    "top_artists",
-                    "rank",
-                ]
-            )
-        return out.reset_index(drop=True)
-    finally:
-        if close_conn:
-            con.close()
+        out = con.execute(sql, [max(0, int(min_month_plays))]).df()
+    if out.empty:
+        return pd.DataFrame(columns=GENRE_TREND_COLUMNS)
+    return out.reset_index(drop=True)
 
 
 def get_artist_trends(
@@ -337,8 +269,8 @@ def get_artist_trends(
             - unique_tracks (int)
             - percentage (float)
             - avg_duration_min (float)
-            - top_tracks (str)
-            - rank (float)
+            - top_tracks (str): the artist's two most-played tracks that month
+            - rank (int): dense rank of artist by plays within month
     """
     # Empty input → empty output
     if filtered_df.empty:
@@ -355,17 +287,7 @@ def get_artist_trends(
             ]
         )
 
-    if con is None and db_path is None:
-        raise ValueError("get_artist_trends requires a DuckDB connection or db_path.")
-
-    close_conn = False
-    if con is None:
-        import duckdb  # type: ignore
-
-        con = duckdb.connect(str(db_path))
-        close_conn = True
-
-    try:
+    with duck_connection(con, db_path) as con:
         df = filtered_df[
             [
                 "ts",
@@ -373,53 +295,21 @@ def get_artist_trends(
                 "master_metadata_track_name",
                 "ms_played",
             ]
-        ].copy()
+        ]
+        rel = register_temp(con, "df_artist_trends_in", df)
 
-        rel = "df_artist_trends_in"
-        with contextlib.suppress(Exception):
-            con.unregister(rel)
-        con.register(rel, df)
-
-        sql_metrics = f"""
-            WITH base AS (
+        # One scan: per (month, artist, track) counts, from which the artist
+        # totals and each artist's top tracks are derived.
+        sql = f"""
+            WITH track_counts AS (
                 SELECT strftime(ts, '%Y-%m') AS month,
                        master_metadata_album_artist_name AS artist,
                        master_metadata_track_name AS track,
-                       ms_played
+                       COUNT(*) AS track_plays,
+                       SUM(ms_played) AS ms_played,
+                       COUNT(ms_played) AS ms_count
                 FROM {rel}
-            ), metrics AS (
-                SELECT month,
-                       artist,
-                       COUNT(*) AS play_count,
-                       COUNT(DISTINCT track) AS unique_tracks,
-                       AVG(ms_played) AS avg_duration_ms
-                FROM base
-                GROUP BY 1,2
-            ), monthly_totals AS (
-                SELECT month, SUM(play_count) AS total_plays FROM metrics GROUP BY 1
-            )
-            SELECT m.month,
-                   m.artist,
-                   m.play_count,
-                   m.unique_tracks,
-                   ROUND((m.play_count::DOUBLE / NULLIF(t.total_plays, 0)) * 100, 2) AS percentage,
-                   (m.avg_duration_ms / (1000.0 * 60.0)) AS avg_duration_min
-            FROM metrics m
-            JOIN monthly_totals t USING (month)
-            ORDER BY m.month, m.play_count DESC, m.artist
-        """
-        metrics_df = con.execute(sql_metrics).df()
-
-        sql_top2 = f"""
-            WITH base AS (
-                SELECT strftime(ts, '%Y-%m') AS month,
-                       master_metadata_album_artist_name AS artist,
-                       master_metadata_track_name AS track
-                FROM {rel}
-            ), track_counts AS (
-                SELECT month, artist, track, COUNT(*) AS track_plays
-                FROM base
-                GROUP BY 1,2,3
+                GROUP BY 1, 2, 3
             ), ranked AS (
                 SELECT *,
                        ROW_NUMBER() OVER (
@@ -427,36 +317,32 @@ def get_artist_trends(
                            ORDER BY track_plays DESC, track
                        ) AS rn
                 FROM track_counts
+            ), metrics AS (
+                SELECT month,
+                       artist,
+                       SUM(track_plays) AS play_count,
+                       COUNT(track) AS unique_tracks,
+                       SUM(ms_played) / NULLIF(SUM(ms_count), 0) AS avg_duration_ms,
+                       {top_names_sql("track", "track_plays")}
+                           FILTER (WHERE rn <= 2 AND track IS NOT NULL) AS top_tracks
+                FROM ranked
+                GROUP BY 1, 2
+            ), monthly_totals AS (
+                SELECT month, SUM(play_count) AS total_plays FROM metrics GROUP BY 1
             )
-            SELECT month, artist, track, track_plays
-            FROM ranked
-            WHERE rn <= 2
-            ORDER BY month, artist, track_plays DESC, track
+            SELECT m.month,
+                   m.artist,
+                   CAST(m.play_count AS BIGINT) AS play_count,
+                   m.unique_tracks,
+                   ROUND((m.play_count::DOUBLE / NULLIF(t.total_plays, 0)) * 100, 2) AS percentage,
+                   (m.avg_duration_ms / (1000.0 * 60.0)) AS avg_duration_min,
+                   COALESCE(m.top_tracks, '') AS top_tracks,
+                   DENSE_RANK() OVER (PARTITION BY m.month ORDER BY m.play_count DESC) AS rank
+            FROM metrics m
+            JOIN monthly_totals t USING (month)
+            ORDER BY m.month, m.play_count DESC, m.artist
         """
-        top2_df = con.execute(sql_top2).df()
-
-        if not top2_df.empty:
-            top_tracks = (
-                top2_df.groupby(["month", "artist"])
-                .apply(
-                    lambda grp: ", ".join(
-                        f"{row['track']} ({int(row['track_plays'])} plays)"
-                        for _, row in grp.iterrows()
-                    ),
-                    include_groups=False,
-                )
-                .reset_index(name="top_tracks")
-            )
-            out = metrics_df.merge(top_tracks, on=["month", "artist"], how="left")
-        else:
-            out = metrics_df.copy()
-            out["top_tracks"] = ""
-
-        out["rank"] = out.groupby("month")["play_count"].rank(method="dense", ascending=False)
-        return out.reset_index(drop=True)
-    finally:
-        if close_conn:
-            con.close()
+        return con.execute(sql).df().reset_index(drop=True)
 
 
 def get_track_trends(
@@ -483,7 +369,7 @@ def get_track_trends(
             - play_count (int)
             - percentage (float)
             - avg_duration_min (float)
-            - rank (float)
+            - rank (int)
     """
     if filtered_df.empty:
         return pd.DataFrame(
@@ -499,17 +385,7 @@ def get_track_trends(
             ]
         )
 
-    if con is None and db_path is None:
-        raise ValueError("get_track_trends requires a DuckDB connection or db_path.")
-
-    close_conn = False
-    if con is None:
-        import duckdb  # type: ignore
-
-        con = duckdb.connect(str(db_path))
-        close_conn = True
-
-    try:
+    with duck_connection(con, db_path) as con:
         df = filtered_df[
             [
                 "ts",
@@ -517,18 +393,16 @@ def get_track_trends(
                 "master_metadata_album_artist_name",
                 "ms_played",
             ]
-        ].copy()
-        rel = "df_track_trends_in"
-        with contextlib.suppress(Exception):
-            con.unregister(rel)
-        con.register(rel, df)
+        ]
+        rel = register_temp(con, "df_track_trends_in", df)
 
         sql = f"""
             WITH base AS (
                 SELECT strftime(ts, '%Y-%m') AS month,
                        master_metadata_track_name AS track,
                        master_metadata_album_artist_name AS artist,
-                       (master_metadata_track_name || ' - ' || master_metadata_album_artist_name) AS track_artist,
+                       (master_metadata_track_name || ' - ' || master_metadata_album_artist_name)
+                           AS track_artist,
                        ms_played
                 FROM {rel}
             ), metrics AS (
@@ -554,9 +428,6 @@ def get_track_trends(
             ORDER BY m.month, m.play_count DESC, m.track_artist
         """
         return con.execute(sql).df().reset_index(drop=True)
-    finally:
-        if close_conn:
-            con.close()
 
 
 def get_listening_diversity_by_month(filtered_df: pd.DataFrame) -> pd.DataFrame:

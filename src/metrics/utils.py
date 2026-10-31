@@ -1,45 +1,215 @@
+from __future__ import annotations
+
+import contextlib
 import os
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import duckdb
 import pandas as pd
+
+# Each artist's genres as display labels, "Child (Parent1, Parent2)" when the
+# genre has parents and the bare name otherwise. One row per artist:
+# `artist_id`, `artist_genres` (a list). Sorted, so identical calls return
+# identical lists. Shared by `get_filtered_plays` and the top-artists metric.
+ARTIST_GENRE_LABELS_SQL = """
+    WITH parent_map AS (
+        SELECT gh.child_genre_id,
+               STRING_AGG(DISTINCT pg.name, ', ' ORDER BY pg.name) AS parent_names
+        FROM genre_hierarchy gh
+        JOIN dim_genres pg ON pg.genre_id = gh.parent_genre_id
+        WHERE COALESCE(pg.active, TRUE)
+        GROUP BY gh.child_genre_id
+    ), labels AS (
+        SELECT DISTINCT ag.artist_id,
+               CASE
+                   WHEN COALESCE(pm.parent_names, '') = '' THEN g.name
+                   ELSE (g.name || ' (' || pm.parent_names || ')')
+               END AS label
+        FROM artist_genres ag
+        JOIN dim_genres g ON g.genre_id = ag.genre_id
+        LEFT JOIN parent_map pm ON pm.child_genre_id = g.genre_id
+        WHERE COALESCE(g.active, TRUE)
+    )
+    SELECT artist_id, list(label ORDER BY label) AS artist_genres
+    FROM labels
+    GROUP BY artist_id
+"""
 
 
 def extract_track_id(uri: Any) -> str | None:
-    """Extract a Spotify track ID from common URI/URL formats.
+    """Extract a Spotify track ID from a URI or URL.
 
-    Accepts both real Spotify IDs (22-char base62) and simplified IDs used in
-    tests/fixtures (e.g., "spotify:track:1"). Returns the last colon segment
-    for `spotify:track:*` and the path segment after `/track/` for URLs.
+    The one parser for track references: ingest and the metrics both use it,
+    so a value cannot parse one way on the way in and another on the way out.
+    Other entity URIs (`spotify:episode:...`) are rejected rather than having
+    their last segment mistaken for a track ID.
 
     Args:
-        uri: The value to parse. Must be a string; returns None otherwise.
+        uri: A `spotify:track:ID` URI, an open.spotify.com track URL, or any
+            other value. Non-strings (including NaN) return None.
 
     Returns:
-        The extracted track ID, or None if it cannot be parsed.
+        The track ID, or None if it cannot be parsed.
     """
     if not isinstance(uri, str):
         return None
     s = uri.strip()
 
-    # spotify:track:<id>
     if s.startswith("spotify:track:"):
-        tid = s.split(":")[-1].strip()
-        return tid or None
+        return s.split(":")[-1].strip() or None
 
     # https://open.spotify.com/track/<id>[?...]
     if "open.spotify.com/track/" in s:
         part = s.split("open.spotify.com/track/")[-1]
-        tid = part.split("?")[0].split("/")[0].strip()
-        return tid or None
-
-    # Fallback: last colon-delimited segment if present (e.g., "uri:1")
-    if ":" in s:
-        tid = s.split(":")[-1].strip()
-        return tid or None
+        return part.split("?")[0].split("/")[0].strip() or None
 
     return None
+
+
+@contextmanager
+def duck_connection(con: Any | None = None, db_path: str | Path | None = None) -> Iterator[Any]:
+    """Yield a DuckDB connection, opening (and later closing) one if needed.
+
+    A caller-supplied connection is yielded as is and left open; otherwise a
+    connection to `db_path` is opened for the block and closed after it.
+
+    Args:
+        con: An open connection to reuse.
+        db_path: Database to open when `con` is None.
+
+    Yields:
+        The connection.
+
+    Raises:
+        ValueError: If neither `con` nor `db_path` is given.
+    """
+    if con is not None:
+        yield con
+        return
+    if db_path is None:
+        raise ValueError("A DuckDB connection or db_path is required.")
+    owned = duckdb.connect(str(db_path))
+    try:
+        yield owned
+    finally:
+        owned.close()
+
+
+def register_temp(con: Any, name: str, df: pd.DataFrame) -> str:
+    """Register a DataFrame under `name`, replacing any earlier registration.
+
+    Args:
+        con: DuckDB connection.
+        name: Relation name to register.
+        df: Frame to expose.
+
+    Returns:
+        `name`, for use in SQL.
+    """
+    with contextlib.suppress(Exception):
+        con.unregister(name)
+    con.register(name, df)
+    return name
+
+
+def register_list_param(con: Any, name: str, values: Iterable[str] | None) -> str:
+    """Register a list as a one-column (`val`) temp relation.
+
+    Used for exclusion lists, which are matched with `IN (SELECT val ...)`.
+
+    Args:
+        con: DuckDB connection.
+        name: Suffix of the relation name (`tmp_<name>`).
+        values: The values, or None.
+
+    Returns:
+        The relation name, or "" when there are no values.
+    """
+    if not values:
+        return ""
+    return register_temp(con, f"tmp_{name}", pd.DataFrame({"val": list(values)}))
+
+
+def with_track_id(df: pd.DataFrame) -> pd.DataFrame:
+    """Return `df` with a `track_id` column, deriving it from the URI if absent.
+
+    Args:
+        df: Plays, carrying `track_id` or `spotify_track_uri`.
+
+    Returns:
+        `df` itself when it already has `track_id`, otherwise a copy with it.
+    """
+    if "track_id" in df.columns:
+        return df
+    uris = df["spotify_track_uri"] if "spotify_track_uri" in df.columns else pd.Series(dtype=str)
+    return df.assign(track_id=uris.apply(extract_track_id))
+
+
+def track_play_counts(df: pd.DataFrame, by: tuple[str, ...] = ()) -> pd.DataFrame:
+    """Plays per track: one row per `track_id` (and `by` keys) with a `play_count`.
+
+    The primary `artist_id` is carried along when `df` has it, so the genre
+    metrics can join on it directly instead of resolving every track's
+    primary artist again through `v_primary_artist_per_track`.
+
+    Args:
+        df: Plays, carrying `track_id` or `spotify_track_uri`.
+        by: Extra grouping columns, e.g. ("month",).
+
+    Returns:
+        Columns `*by`, `track_id`, `artist_id` (when present in `df`),
+        `play_count`; plays with no track id are dropped.
+    """
+    keys = [*by, "track_id"] + (["artist_id"] if "artist_id" in df.columns else [])
+    return (
+        with_track_id(df)
+        .dropna(subset=["track_id"])
+        .groupby(keys, dropna=False)
+        .size()
+        .reset_index(name="play_count")
+    )
+
+
+def primary_artist_plays_sql(rel: str, counts: pd.DataFrame) -> str:
+    """A subquery over `rel` (from `track_play_counts`) with each row's primary artist.
+
+    Uses the `artist_id` column when `track_play_counts` carried one, and only
+    otherwise resolves it through `v_primary_artist_per_track`.
+
+    Args:
+        rel: Registered name of `counts`.
+        counts: The frame registered as `rel`.
+
+    Returns:
+        A parenthesized subquery with `rel`'s columns plus `artist_id`.
+    """
+    if "artist_id" in counts.columns:
+        return f"(SELECT * FROM {rel} WHERE artist_id IS NOT NULL)"
+    return (
+        f"(SELECT p.*, pa.artist_id FROM {rel} p "
+        "JOIN v_primary_artist_per_track pa ON pa.track_id = p.track_id)"
+    )
+
+
+def top_names_sql(name: str, count: str = "play_count", order: str = "rn") -> str:
+    """SQL aggregate rendering ranked rows as "Name (12 plays), Other (9 plays)".
+
+    Args:
+        name: Column holding the display name.
+        count: Column holding the play count.
+        order: Column giving the ranking order.
+
+    Returns:
+        A STRING_AGG expression to use in a grouped SELECT.
+    """
+    return (
+        f"STRING_AGG({name} || ' (' || CAST({count} AS BIGINT) || ' plays)', ', ' ORDER BY {order})"
+    )
 
 
 def inclusive_end_bound(end: Any) -> Any:

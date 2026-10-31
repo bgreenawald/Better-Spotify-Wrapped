@@ -23,6 +23,8 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from src.metrics.utils import extract_track_id
+
 # Local import kept optional to avoid hard dependency; function accepts either
 # a directory path of JSON exports or a prebuilt DataFrame of records.
 try:
@@ -52,30 +54,6 @@ class IngestResult:
     existing_tracks: int
     skipped_rows: int = 0
     skipped_episodes: int = 0
-
-
-def _extract_spotify_track_id(uri: str | None) -> str | None:
-    """Extract a Spotify track ID from a URI or URL.
-
-    Args:
-        uri: A `spotify:track:ID` URI, an open.spotify.com track URL, or a
-            missing value. Non-strings (including NaN, which is truthy and
-            used to raise AttributeError here) return None.
-
-    Returns:
-        The track ID, or None if it cannot be parsed.
-    """
-    # NaN is truthy, so `if not uri` let it through to .startswith().
-    if not isinstance(uri, str) or not uri:
-        return None
-    # Accept both `spotify:track:ID` and `https://open.spotify.com/track/ID` forms
-    if uri.startswith("spotify:track:"):
-        return uri.split(":")[-1]
-    if "open.spotify.com/track/" in uri:
-        # Strip query params if present
-        part = uri.split("open.spotify.com/track/")[-1]
-        return part.split("?")[0]
-    return None
 
 
 def _to_timestamp(ts: object) -> str | None:
@@ -193,7 +171,7 @@ def load_history_into_fact_plays(
     df["played_at_iso"] = df["ts"].apply(_to_timestamp)
 
     # Extract Spotify track IDs
-    df["spotify_track_id_only"] = df["spotify_track_uri"].apply(_extract_spotify_track_id)
+    df["spotify_track_id_only"] = df["spotify_track_uri"].apply(extract_track_id)
     # Filter to track plays only
     mask_tracks = df["spotify_track_id_only"].notna() & df["played_at_iso"].notna()
     if "spotify_episode_uri" in df.columns:
@@ -243,9 +221,11 @@ def load_history_into_fact_plays(
     if not tracks_df.empty:
         tracks_df["track_id"] = tracks_df["spotify_track_id_only"]
         tracks_df["track_name"] = tracks_df.apply(
-            lambda r: r["track_name"]
-            if (pd.notna(r["track_name"]) and str(r["track_name"]).strip())
-            else f"spotify:{r['spotify_track_id_only']}",
+            lambda r: (
+                r["track_name"]
+                if (pd.notna(r["track_name"]) and str(r["track_name"]).strip())
+                else f"spotify:{r['spotify_track_id_only']}"
+            ),
             axis=1,
         )
 
