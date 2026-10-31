@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ import pytest
 from spotipy.exceptions import SpotifyException
 
 from src.api.api import SpotifyDataCollector
+from src.api.cache import ApiCache, iter_cached
 
 
 @pytest.fixture
@@ -39,8 +41,7 @@ def test_null_item_does_not_discard_good_items(collector: SpotifyDataCollector) 
     items = collector._fetch_cached("tracks", requested, 50, api_fn)
 
     assert sorted(i["id"] for i in items) == ["good1", "good2"]
-    assert (collector.cache_dir / "tracks" / "good1.json").exists()
-    assert (collector.cache_dir / "tracks" / "good2.json").exists()
+    assert collector._get_cached_ids("tracks") == {"good1", "good2"}
 
 
 def test_unresolvable_id_is_negative_cached(collector: SpotifyDataCollector) -> None:
@@ -59,10 +60,11 @@ def test_unresolvable_id_is_negative_cached(collector: SpotifyDataCollector) -> 
     assert len(calls) == 1
 
 
-def test_corrupt_cache_file_is_treated_as_a_miss(collector: SpotifyDataCollector) -> None:
-    """Truncated JSON must self-heal by refetching, not crash forever."""
-    path = collector.cache_dir / "tracks" / "t1.json"
-    path.write_text('{"id": "t1", "na', encoding="utf-8")
+def test_corrupt_cache_entry_is_treated_as_a_miss(collector: SpotifyDataCollector) -> None:
+    """An undecodable entry must self-heal by refetching, not crash forever."""
+    collector._save_cache("tracks", [{"id": "t1", "name": "original"}])
+    with sqlite3.connect(collector.cache.path) as raw:
+        raw.execute("UPDATE items SET payload = ? WHERE id = 't1'", (b"not zlib",))
 
     def api_fn(_batch: list[str]) -> list[Any]:
         return [{"id": "t1", "name": "recovered"}]
@@ -70,15 +72,45 @@ def test_corrupt_cache_file_is_treated_as_a_miss(collector: SpotifyDataCollector
     items = collector._fetch_cached("tracks", ["t1"], 50, api_fn)
 
     assert items == [{"id": "t1", "name": "recovered"}]
-    assert json.loads(path.read_text())["name"] == "recovered"
+    assert collector.cache.get("tracks", "t1") == {"id": "t1", "name": "recovered"}
 
 
-def test_save_cache_leaves_no_partial_files(collector: SpotifyDataCollector) -> None:
-    """Writes are atomic: no temp files survive a completed save."""
-    collector._save_cache("tracks", [{"id": "t1", "name": "A"}])
-    leftovers = list((collector.cache_dir / "tracks").glob(".*tmp"))
-    assert leftovers == []
-    assert json.loads((collector.cache_dir / "tracks" / "t1.json").read_text())["id"] == "t1"
+def test_cache_round_trips_and_replaces(tmp_path: Path) -> None:
+    """Saved payloads come back intact; saving an id again replaces it."""
+    with ApiCache(tmp_path) as cache:
+        cache.put_many("albums", [{"id": "a1", "tracks": {"items": [{"id": "x"}]}}])
+        cache.put_many("albums", [{"id": "a1", "name": "second"}])
+        assert cache.get("albums", "a1") == {"id": "a1", "name": "second"}
+        assert cache.count("albums") == 1
+    assert (tmp_path / "cache.sqlite").exists()
+
+
+def test_iter_items_is_ordered_and_limited(tmp_path: Path) -> None:
+    with ApiCache(tmp_path) as cache:
+        cache.put_many("artists", [{"id": f"a{i:04d}"} for i in range(2000)])
+    ids = [item["id"] for item in iter_cached("artists", tmp_path, limit=1500)]
+    assert len(ids) == 1500
+    assert ids == sorted(ids)
+    assert len(list(iter_cached("artists", tmp_path))) == 2000
+
+
+def test_legacy_file_cache_is_imported_once(tmp_path: Path) -> None:
+    """An existing one-file-per-id cache is read in, and its files left alone."""
+    tracks = tmp_path / "tracks"
+    (tracks / "_dead").mkdir(parents=True)
+    (tracks / "t1.json").write_text(json.dumps({"id": "t1", "name": "A"}), encoding="utf-8")
+    (tracks / "t2.json").write_text('{"id": "t2", "na', encoding="utf-8")  # truncated
+    (tracks / "_dead" / "gone.marker").touch()
+
+    with ApiCache(tmp_path) as cache:
+        assert cache.ids("tracks") == {"t1"}  # the truncated file is a miss
+        assert cache.dead_ids("tracks") == {"gone"}
+
+    # A file added after the import is not picked up again: the import is once.
+    (tracks / "t3.json").write_text(json.dumps({"id": "t3"}), encoding="utf-8")
+    with ApiCache(tmp_path) as cache:
+        assert cache.ids("tracks") == {"t1"}
+    assert (tracks / "t1.json").exists()
 
 
 def test_save_cache_skips_nulls_and_idless_items(collector: SpotifyDataCollector) -> None:

@@ -1,5 +1,4 @@
 import contextlib
-import json
 import logging
 import os
 import threading
@@ -15,6 +14,8 @@ from dotenv import load_dotenv
 from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyClientCredentials
 from tqdm import tqdm
+
+from src.api.cache import ApiCache, default_cache_root, iter_cached
 
 # Only override existing environment variables in explicit local/test scenarios,
 # matching dashboard/application.py and dashboard/conn.py. An unconditional
@@ -74,9 +75,8 @@ class SpotifyDataCollector:
         if self.data_dir is not None:
             self.data_dir.mkdir(parents=True, exist_ok=True)
         # Allow configurable cache directory via arg or env, defaulting to repo path
-        cache_env = os.getenv("SPOTIFY_API_CACHE_DIR")
-        self.cache_dir: Path = Path(cache_dir or cache_env or "data/api/cache")
-        self._setup_cache_directories()
+        self.cache_dir: Path = default_cache_root(cache_dir)
+        self.cache = ApiCache(self.cache_dir)
 
         # Configure rate limiting and concurrency
         self._rate_limit_delay = rate_limit_delay or float(
@@ -92,110 +92,30 @@ class SpotifyDataCollector:
         self._request_timestamps: list[float] = []
         self._consecutive_rate_limits: int = 0
 
-    def _setup_cache_directories(self) -> None:
-        """Create cache subdirectories for tracks, artists, and albums."""
-        for category in ("tracks", "artists", "albums"):
-            (self.cache_dir / category).mkdir(parents=True, exist_ok=True)
-            (self.cache_dir / category / "_dead").mkdir(parents=True, exist_ok=True)
-
-    def _dead_path(self, category: str, item_id: str) -> Path:
-        """Return the negative-cache marker path for an ID.
-
-        Args:
-            category: Cache category.
-            item_id: ID of the item.
-
-        Returns:
-            Path to the marker file recording that the API cannot resolve this ID.
-        """
-        return self.cache_dir / category / "_dead" / f"{item_id}.marker"
-
     def _get_dead_ids(self, category: str) -> set[str]:
-        """Retrieve IDs the API has already failed to resolve.
+        """IDs the API has already failed to resolve (the negative cache).
 
-        These are recorded so that a permanently unresolvable ID is not
-        re-requested on every subsequent run.
-
-        Args:
-            category: One of 'tracks', 'artists', 'albums'.
-
-        Returns:
-            A set of known-dead item IDs.
+        Recorded so that a permanently unresolvable ID is not re-requested on
+        every subsequent run.
         """
-        return {file.stem for file in (self.cache_dir / category / "_dead").glob("*.marker")}
+        return self.cache.dead_ids(category)
 
     def _mark_dead(self, category: str, item_ids: list[str]) -> None:
-        """Record IDs that the API returned as null so they are not re-fetched.
-
-        Args:
-            category: Cache category.
-            item_ids: IDs the API could not resolve.
-        """
-        for item_id in item_ids:
-            try:
-                self._dead_path(category, item_id).touch()
-            except OSError as e:
-                logging.warning("Could not record dead %s id %s: %s", category, item_id, e)
+        """Record IDs that the API returned as null so they are not re-fetched."""
+        self.cache.mark_dead(category, item_ids)
 
     def _get_cached_ids(self, category: str) -> set[str]:
-        """Retrieve all cached item IDs for a given category.
-
-        Args:
-            category: One of 'tracks', 'artists', 'albums'.
-
-        Returns:
-            A set of cached item IDs (filename stems).
-        """
-        cache_path = self.cache_dir / category
-        return {file.stem for file in cache_path.glob("*.json")}
-
-    def _load_cache(self, category: str, item_id: str) -> dict[str, Any] | None:
-        """Load a single cached item from disk.
-
-        A truncated or otherwise unreadable file is treated as a cache miss and
-        removed, so that a crash mid-write cannot permanently poison the cache.
-
-        Args:
-            category: Cache category.
-            item_id: ID of the item to load.
-
-        Returns:
-            The cached item data, or None if the entry is missing or corrupt.
-        """
-        path = self.cache_dir / category / f"{item_id}.json"
-        try:
-            with open(path, encoding="utf-8") as f:
-                return json.load(f)
-        except (json.JSONDecodeError, OSError) as e:
-            logging.warning("Discarding unreadable cache file %s: %s", path, e)
-            path.unlink(missing_ok=True)
-            return None
+        """Every cached item ID in a category ('tracks', 'artists', 'albums')."""
+        return self.cache.ids(category)
 
     def _save_cache(self, category: str, items: list[dict[str, Any]]) -> None:
-        """Save multiple items to the cache atomically.
+        """Save items to the cache in one transaction.
 
-        Items the API could not resolve come back as None; those are skipped and
-        recorded in the negative cache rather than aborting the whole batch.
-        Each file is written to a temporary path in the same directory and then
-        renamed, so a crash mid-write cannot leave truncated JSON behind.
-
-        Args:
-            category: Cache category.
-            items: List of item data dictionaries with 'id' keys. May contain None.
+        Items the API could not resolve come back as None; those are skipped
+        (and recorded in the negative cache by the caller) rather than
+        aborting the whole batch.
         """
-        for item in items:
-            if not isinstance(item, dict) or not item.get("id"):
-                continue
-            item_id = item["id"]
-            path = self.cache_dir / category / f"{item_id}.json"
-            tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-            try:
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(item, f, sort_keys=True, separators=(",", ":"))
-                os.replace(tmp, path)
-            except OSError as e:
-                logging.warning("Could not cache %s %s: %s", category, item_id, e)
-                tmp.unlink(missing_ok=True)
+        self.cache.put_many(category, items)
 
     def _chunk_list(self, items: list[str], size: int) -> list[list[str]]:
         """Split a list into smaller lists of a given size.
@@ -422,21 +342,21 @@ class SpotifyDataCollector:
         Returns:
             List of item data dictionaries, excluding unresolvable IDs.
         """
-        cached = self._get_cached_ids(category)
         dead = self._get_dead_ids(category)
+        # One batched lookup; an unreadable entry comes back missing and is
+        # refetched below.
+        cached = self.cache.get_many(category, [i for i in item_ids if i not in dead])
 
         items: list[dict[str, Any]] = []
         uncached: list[str] = []
         for item_id in item_ids:
             if item_id in dead:
                 continue
-            if item_id in cached:
-                hit = self._load_cache(category, item_id)
-                if hit is not None:
-                    items.append(hit)
-                    continue
-                # Corrupt entry was discarded by _load_cache; refetch it.
-            uncached.append(item_id)
+            hit = cached.get(item_id)
+            if hit is not None:
+                items.append(hit)
+            else:
+                uncached.append(item_id)
 
         if dead:
             logging.info(
@@ -570,222 +490,6 @@ class SpotifyDataCollector:
             self._ALBUM_BATCH_SIZE,
             lambda batch: self.spotify_client.albums(batch)["albums"],
         )
-
-
-def populate_missing_track_isrcs(
-    *,
-    db_path: str | Path,
-    client_id: str | None = None,
-    client_secret: str | None = None,
-    cache_dir: str | os.PathLike[str] | None = None,
-    limit: int | None = None,
-) -> int:
-    """Populate `dim_tracks.track_isrc` where NULL using Spotify metadata.
-
-    Strategy:
-    - Query `dim_tracks` for rows with NULL `track_isrc` and collect their Spotify IDs (`track_id`).
-    - For those Spotify IDs, check the local cache (configurable dir). If not cached,
-      fetch from the Spotify API (batched) and cache the JSON.
-    - Extract `external_ids.isrc` and update `dim_tracks.track_isrc` via a bulk UPDATE.
-
-    Args:
-        db_path: Path to DuckDB database file.
-        client_id: Spotify Client ID (falls back to env `SPOTIFY_CLIENT_ID`).
-        client_secret: Spotify Client Secret (falls back to env `SPOTIFY_CLIENT_SECRET`).
-        cache_dir: Optional cache directory override (env `SPOTIFY_API_CACHE_DIR` if not set).
-        limit: Optional cap on number of tracks to process in this run (for testing).
-
-    Returns:
-        Count of rows updated in `dim_tracks`.
-    """
-    # 1) Discover targets from the DB
-    conn = duckdb.connect(str(db_path))
-    try:
-        rows = conn.execute(
-            """
-            SELECT track_id
-            FROM dim_tracks
-            WHERE track_isrc IS NULL
-            ORDER BY track_id
-            """
-        ).fetchall()
-    finally:
-        conn.close()
-
-    spotify_ids: list[str] = [r[0] for r in rows if r and r[0]]
-    if limit is not None:
-        spotify_ids = spotify_ids[: max(0, int(limit))]
-    if not spotify_ids:
-        return 0
-
-    # 2) Fetch metadata via cache-aware collector
-    collector = SpotifyDataCollector(
-        client_id=client_id, client_secret=client_secret, cache_dir=cache_dir
-    )
-    tracks = collector.fetch_tracks(spotify_ids)
-
-    # 3) Build records for ISRC updates
-    recs: list[tuple[str, str | None]] = []
-    for t in tracks:
-        tid = t.get("id")
-        if not tid:
-            continue
-        isrc = (t.get("external_ids") or {}).get("isrc")
-        if isrc and str(isrc).strip():
-            recs.append((tid, str(isrc).strip()))
-
-    if not recs:
-        return 0
-
-    # Deduplicate on track_id, the actual primary key. This used to drop
-    # duplicates by ISRC, to avoid a UNIQUE constraint on dim_tracks.track_isrc
-    # that DDL.sql does not have -- so only one release per recording ever got
-    # its ISRC written. The others stayed NULL, were re-selected on every run,
-    # and (now that ISRC is the entity key) failed to merge with their siblings.
-    # One ISRC legitimately covers several track_ids: 14,560 of them here.
-    df_isrc = pd.DataFrame(recs, columns=["track_id", "isrc"]).drop_duplicates(
-        subset=["track_id"], keep="first"
-    )
-
-    # 4) Apply updates in a single transaction
-    conn = duckdb.connect(str(db_path))
-    try:
-        conn.execute("BEGIN TRANSACTION;")
-        conn.register("df_isrc", df_isrc)
-
-        # Pre-compute how many rows will be updated
-        isrc_to_set = conn.execute(
-            """
-            SELECT COUNT(*)
-            FROM dim_tracks d
-            JOIN df_isrc u ON d.track_id = u.track_id
-            WHERE d.track_isrc IS NULL AND u.isrc IS NOT NULL
-            """
-        ).fetchall()[0][0]
-
-        # UPDATE with uniqueness check to avoid constraint violations
-        conn.execute(
-            """
-            UPDATE dim_tracks AS d
-            SET track_isrc = u.isrc
-            FROM df_isrc AS u
-            WHERE d.track_id = u.track_id
-              AND d.track_isrc IS NULL
-              AND u.isrc IS NOT NULL
-              AND NOT EXISTS (
-                SELECT 1 FROM dim_tracks d2
-                WHERE d2.track_isrc = u.isrc AND d2.track_id <> d.track_id
-              )
-            """
-        )
-
-        conn.execute("COMMIT;")
-        return int(isrc_to_set)
-    except Exception as e:
-        conn.execute("ROLLBACK;")
-        logging.error("Error updating ISRCs: %s", e)
-        raise
-    finally:
-        conn.close()
-
-
-def populate_duration_and_explicit(
-    *,
-    db_path: str | Path,
-    client_id: str | None = None,
-    client_secret: str | None = None,
-    cache_dir: str | os.PathLike[str] | None = None,
-    limit: int | None = None,
-) -> tuple[int, int]:
-    """Populate `dim_tracks.duration_ms` and `dim_tracks.explicit` when NULL.
-
-    Fetches track metadata for tracks missing either value and updates them.
-
-    Returns a tuple: (duration_rows_updated, explicit_rows_updated).
-    """
-    # 1) Discover targets from the DB
-    conn = duckdb.connect(str(db_path))
-    try:
-        rows = conn.execute(
-            """
-            SELECT track_id
-            FROM dim_tracks
-            WHERE (duration_ms IS NULL OR explicit IS NULL)
-            ORDER BY track_id
-            """
-        ).fetchall()
-    finally:
-        conn.close()
-
-    spotify_ids: list[str] = [r[0] for r in rows if r and r[0]]
-    if limit is not None:
-        spotify_ids = spotify_ids[: max(0, int(limit))]
-    if not spotify_ids:
-        return (0, 0)
-
-    # 2) Fetch metadata (uses cache when available)
-    collector = SpotifyDataCollector(
-        client_id=client_id, client_secret=client_secret, cache_dir=cache_dir
-    )
-    tracks = collector.fetch_tracks(spotify_ids)
-
-    # 3) Build update mapping
-    records: list[tuple[str, int | None, bool | None]] = []
-    for t in tracks:
-        tid = t.get("id")
-        if not tid:
-            continue
-        dur = t.get("duration_ms")
-        try:
-            dur_int = int(dur) if dur is not None else None
-        except Exception:
-            dur_int = None
-        explicit_val = t.get("explicit")
-        explicit_bool = bool(explicit_val) if explicit_val is not None else None
-        records.append((tid, dur_int, explicit_bool))
-
-    if not records:
-        return (0, 0)
-
-    df_updates = pd.DataFrame(records, columns=["track_id", "duration_ms", "explicit"])
-    conn = duckdb.connect(str(db_path))
-    try:
-        conn.execute("BEGIN TRANSACTION;")
-        conn.register("df_updates", df_updates)
-
-        # Pre-compute how many rows will be newly populated
-        duration_to_set = conn.execute(
-            """
-            SELECT COUNT(*)
-            FROM dim_tracks d
-            JOIN df_updates u ON d.track_id = u.track_id
-            WHERE d.duration_ms IS NULL AND u.duration_ms IS NOT NULL
-            """
-        ).fetchall()[0][0]
-        explicit_to_set = conn.execute(
-            """
-            SELECT COUNT(*)
-            FROM dim_tracks d
-            JOIN df_updates u ON d.track_id = u.track_id
-            WHERE d.explicit IS NULL AND u.explicit IS NOT NULL
-            """
-        ).fetchall()[0][0]
-
-        conn.execute(
-            """
-            UPDATE dim_tracks AS d
-            SET
-              duration_ms = COALESCE(d.duration_ms, u.duration_ms),
-              explicit     = COALESCE(d.explicit, u.explicit)
-            FROM df_updates AS u
-            WHERE d.track_id = u.track_id
-              AND (d.duration_ms IS NULL OR d.explicit IS NULL)
-            """
-        )
-        conn.execute("COMMIT;")
-        return int(duration_to_set), int(explicit_to_set)
-    finally:
-        conn.close()
 
 
 def populate_track_albums(
@@ -1250,36 +954,16 @@ def populate_tracks_from_cached_albums(
 ) -> dict[str, int]:
     """Load tracks listed inside cached album JSONs into `dim_tracks`.
 
-    - Scans `cache_dir/albums/*.json` for album payloads.
+    - Reads every cached album payload.
     - Extracts each track from `album["tracks"]["items"]` with basic metadata.
     - Inserts missing rows into `dim_tracks` and fills NULL metadata for existing rows.
 
     Returns counts: {"albums_scanned": a, "tracks_inserted": i, "tracks_updated": u}.
     """
-    # Determine cache directory (default to collector default)
-    cache_env = os.getenv("SPOTIFY_API_CACHE_DIR")
-    cache_root = Path(cache_dir or cache_env or "data/api/cache")
-    albums_dir = cache_root / "albums"
-    if not albums_dir.exists():
-        return {"albums_scanned": 0, "tracks_inserted": 0, "tracks_updated": 0}
-
-    album_files = sorted(albums_dir.glob("*.json"))
-    if limit is not None:
-        album_files = album_files[: max(0, int(limit))]
-
     rows: list[tuple[str, str, str | None, int | None, bool | None]] = []
     albums_scanned = 0
-    unreadable = 0
-    for path in album_files:
-        try:
-            with open(path, encoding="utf-8") as f:
-                album = json.load(f)
-        except (OSError, json.JSONDecodeError) as e:
-            # Counted, not silently skipped: a corrupt cache otherwise just
-            # looks like a smaller catalogue.
-            unreadable += 1
-            logging.warning("Skipping unreadable album cache file %s: %s", path.name, e)
-            continue
+    albums = iter_cached("albums", cache_dir, limit)
+    for album in albums:
         albums_scanned += 1
         aid = album.get("id")
         tracks_obj = album.get("tracks") or {}
@@ -1362,8 +1046,6 @@ def populate_tracks_from_cached_albums(
         )
 
         conn.execute("COMMIT;")
-        if unreadable:
-            logging.warning("%d album cache file(s) were unreadable and skipped", unreadable)
         return {
             "albums_scanned": int(albums_scanned),
             "tracks_inserted": int(tracks_to_insert),
@@ -1510,7 +1192,7 @@ def populate_artist_genre_evidence_from_cache(
 ) -> dict[str, int]:
     """Ingest artist genres from cached Spotify artist JSONs into `tag_evidence`.
 
-    - Scans `cache_dir/artists/*.json`.
+    - Reads every cached artist payload.
     - For each artist JSON, reads the `genres` list.
     - Inserts rows into `tag_evidence` with:
         entity_type='artist', entity_key=<artist_id>, source='spotify',
@@ -1518,28 +1200,11 @@ def populate_artist_genre_evidence_from_cache(
 
     Returns counts: {"artists_scanned": a, "rows_inserted": i}.
     """
-    cache_env = os.getenv("SPOTIFY_API_CACHE_DIR")
-    cache_root = Path(cache_dir or cache_env or "data/api/cache")
-    artists_dir = cache_root / "artists"
-    if not artists_dir.exists():
-        return {"artists_scanned": 0, "rows_inserted": 0}
-
-    files = sorted(artists_dir.glob("*.json"))
-    if limit is not None:
-        files = files[: max(0, int(limit))]
-
     now = pd.Timestamp.utcnow().to_pydatetime().replace(tzinfo=None, microsecond=0)
     rows: list[tuple[str, str, str, str, str, float, str]] = []
     artists_scanned = 0
-    unreadable = 0
-    for path in files:
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError) as e:
-            unreadable += 1
-            logging.warning("Skipping unreadable artist cache file %s: %s", path.name, e)
-            continue
+    artists = iter_cached("artists", cache_dir, limit)
+    for data in artists:
         artists_scanned += 1
         aid = data.get("id")
         genres = data.get("genres") or []
@@ -1611,8 +1276,6 @@ def populate_artist_genre_evidence_from_cache(
         )
 
         conn.execute("COMMIT;")
-        if unreadable:
-            logging.warning("%d artist cache file(s) were unreadable and skipped", unreadable)
         return {"artists_scanned": int(artists_scanned), "rows_inserted": int(to_insert)}
     finally:
         conn.close()
@@ -1628,7 +1291,7 @@ def populate_artist_genres_from_cache(
     """Link artists to canonical genres in `artist_genres` using cached artist JSONs.
 
     Strategy:
-    - Scan `cache_dir/artists/*.json` for artist payloads.
+    - Read every cached artist payload.
     - For each, read `id`, optional `name`, and `genres` list.
     - Map each raw genre tag to `dim_genres.genre_id` via `map_genre` for the given source.
     - Insert distinct `(artist_id, genre_id)` rows into `artist_genres` via anti-join.
@@ -1636,20 +1299,7 @@ def populate_artist_genres_from_cache(
 
     Returns counts: {"artists_scanned": a, "links_inserted": i, "unmapped_tags": u, "artists_missing_dim": m}.
     """
-    cache_env = os.getenv("SPOTIFY_API_CACHE_DIR")
-    cache_root = Path(cache_dir or cache_env or "data/api/cache")
-    artists_dir = cache_root / "artists"
-    if not artists_dir.exists():
-        return {
-            "artists_scanned": 0,
-            "links_inserted": 0,
-            "unmapped_tags": 0,
-            "artists_missing_dim": 0,
-        }
-
-    files = sorted(artists_dir.glob("*.json"))
-    if limit is not None:
-        files = files[: max(0, int(limit))]
+    artists = iter_cached("artists", cache_dir, limit)
 
     # Load mapping dict from map_genre (source, tag_raw lowercased) -> genre_id
     conn = duckdb.connect(str(db_path))
@@ -1693,15 +1343,7 @@ def populate_artist_genres_from_cache(
     artists_scanned = 0
     unmapped_tags = 0
     artists_missing_dim = 0
-    unreadable = 0
-    for path in files:
-        try:
-            with open(path, encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError) as e:
-            unreadable += 1
-            logging.warning("Skipping unreadable artist cache file %s: %s", path.name, e)
-            continue
+    for data in artists:
         aid = data.get("id")
         genres = data.get("genres") or []
         if not aid or not isinstance(genres, list):
@@ -1777,8 +1419,6 @@ def populate_artist_genres_from_cache(
         )
 
         conn.execute("COMMIT;")
-        if unreadable:
-            logging.warning("%d artist cache file(s) were unreadable and skipped", unreadable)
         return {
             "artists_scanned": int(artists_scanned),
             "links_inserted": int(to_insert),
