@@ -116,3 +116,77 @@ def test_no_mood_or_rollup_tables_came_back(tmp_path: Path) -> None:
         "agg_user_mood_monthly",
     }
     assert not (actual & removed)
+
+
+# --------------------------------------------------------------------------
+# slopify pipeline
+# --------------------------------------------------------------------------
+
+
+def _history(tmp_path: Path) -> Path:
+    """A one-file Spotify export with two plays of one track."""
+    import json
+
+    hist = tmp_path / "history"
+    hist.mkdir()
+    play = {
+        "ts": "2024-06-01T10:00:00Z",
+        "ms_played": 200000,
+        "spotify_track_uri": "spotify:track:abc",
+        "master_metadata_track_name": "Song",
+        "master_metadata_album_artist_name": "Artist",
+        "reason_start": "trackdone",
+        "reason_end": "trackdone",
+    }
+    later = {**play, "ts": "2024-06-02T10:00:00Z"}
+    (hist / "Streaming_History_Audio_0.json").write_text(json.dumps([play, later]))
+    return hist
+
+
+def test_pipeline_dry_run_executes_nothing(tmp_path: Path) -> None:
+    db = tmp_path / "p.db"
+    result = CliRunner().invoke(main, ["pipeline", "--db", str(db), "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "fetch-artist-cache (Spotify API)" in result.output
+    assert not db.exists()
+
+
+def test_pipeline_skip_api_runs_cache_steps_then_status(tmp_path: Path) -> None:
+    """With --skip-api the schema, history and cache-only steps run, then status.
+
+    Status reports the unenriched tracks and exits 1, which the pipeline
+    passes through so it can gate a script.
+    """
+    db = tmp_path / "p.db"
+    result = CliRunner().invoke(
+        main,
+        [
+            "pipeline",
+            "--db",
+            str(db),
+            "--ddl",
+            str(DDL_PATH),
+            "--user-id",
+            "u1",
+            "--history-dir",
+            str(_history(tmp_path)),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+            "--skip-api",
+        ],
+    )
+
+    assert "ingest-track-metadata" not in result.output.split("Skipping API steps:")[0]
+    assert "==> status" in result.output
+    assert result.exit_code == 1, result.output
+    with duckdb.connect(str(db), read_only=True) as c:
+        assert c.execute("SELECT COUNT(*) FROM fact_plays").fetchall()[0][0] == 2
+
+
+def test_pipeline_requires_user_and_history_together(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        main, ["pipeline", "--db", str(tmp_path / "p.db"), "--user-id", "u1"]
+    )
+    assert result.exit_code != 0
+    assert "go together" in result.output

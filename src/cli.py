@@ -17,8 +17,6 @@ from .api.api import (
     fetch_artist_cache,
     populate_artist_genre_evidence_from_cache,
     populate_artist_genres_from_cache,
-    populate_duration_and_explicit,
-    populate_missing_track_isrcs,
     populate_track_albums,
     populate_track_artists,
     populate_track_metadata,
@@ -197,71 +195,6 @@ def ingest_history(
             "or no Spotify track URI. Re-run with -v for details.",
             err=True,
         )
-
-
-@main.command("ingest-isrcs")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
-@click.option(
-    "--limit",
-    type=int,
-    default=None,
-    help="Optional cap on number of tracks to process.",
-)
-def ingest_isrcs(db_path: Path, limit: int | None) -> None:
-    """Populate missing dim_tracks.track_isrc using cache + Spotify API."""
-    click.echo(
-        f"Populating missing track ISRCs in {db_path}" + (f" (limit={limit})" if limit else "")
-    )
-
-    updated = populate_missing_track_isrcs(
-        db_path=db_path,
-        limit=limit,
-    )
-
-    click.echo(f"Updated rows: {updated}")
-
-
-@main.command("ingest-duration-explicit")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
-@click.option(
-    "--limit",
-    type=int,
-    default=None,
-    help="Optional cap on number of tracks to process.",
-)
-@click.option(
-    "--cache-dir",
-    type=click.Path(path_type=Path),
-    default=None,
-    help="Override cache directory (defaults env SPOTIFY_API_CACHE_DIR or data/api/cache).",
-)
-def ingest_duration_explicit(db_path: Path, limit: int | None, cache_dir: Path | None) -> None:
-    """Populate missing dim_tracks.duration_ms and dim_tracks.explicit."""
-    click.echo(
-        f"Populating duration_ms and explicit in {db_path}" + (f" (limit={limit})" if limit else "")
-    )
-
-    dur_count, exp_count = populate_duration_and_explicit(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-    )
-
-    click.echo(f"Updated duration_ms: {dur_count} | explicit: {exp_count}")
 
 
 @main.command("ingest-track-metadata")
@@ -582,10 +515,6 @@ def ingest_tracks_from_albums(db_path: Path, limit: int | None, cache_dir: Path 
     )
 
 
-if __name__ == "__main__":
-    main()
-
-
 @main.command("status")
 @click.option(
     "--db",
@@ -619,3 +548,125 @@ def status_cmd(db_path: Path) -> None:
     for check in report.problems:
         click.echo(f"  - {check.name}: {check.hint or check.value}")
     raise SystemExit(1)
+
+
+@main.command("pipeline")
+@click.option(
+    "--db",
+    "db_path",
+    type=click.Path(path_type=Path),
+    default=Path("data/db/music.db"),
+    show_default=True,
+    help="Path to DuckDB database file.",
+)
+@click.option(
+    "--ddl",
+    "ddl_path",
+    type=click.Path(path_type=Path),
+    default=Path("DDL.sql"),
+    show_default=True,
+    help="Schema applied first (idempotent).",
+)
+@click.option("--user-id", type=str, default=None, help="Ingest this user's history first.")
+@click.option(
+    "--history-dir",
+    type=click.Path(path_type=Path, exists=True, file_okay=False),
+    default=None,
+    help="Spotify JSON exports for --user-id.",
+)
+@click.option(
+    "--cache-dir",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Override cache directory (defaults env SPOTIFY_API_CACHE_DIR or data/api/cache).",
+)
+@click.option(
+    "--workers",
+    type=int,
+    default=1,
+    show_default=True,
+    help="Concurrent worker threads for the fetch-* steps.",
+)
+@click.option(
+    "--skip-api",
+    is_flag=True,
+    help="Run only the steps that read the local cache; make no Spotify API calls.",
+)
+@click.option("--dry-run", is_flag=True, help="List the steps that would run, and stop.")
+@click.pass_context
+def pipeline_cmd(
+    ctx: click.Context,
+    db_path: Path,
+    ddl_path: Path,
+    user_id: str | None,
+    history_dir: Path | None,
+    cache_dir: Path | None,
+    workers: int,
+    skip_api: bool,
+    dry_run: bool,
+) -> None:
+    """Run the whole documented sequence, in order, then `status`.
+
+    Applies the schema, optionally ingests one user's history, enriches
+    tracks, albums and artists, fills both API caches before the steps that
+    read them, links genres, and finishes with the status report (whose exit
+    code it returns). Every step only fills what is missing, so re-running is
+    safe and cheap. The genre taxonomy is loaded separately
+    (`python -m src.load_genre_taxonomy`).
+    """
+    if (user_id is None) != (history_dir is None):
+        raise click.UsageError("--user-id and --history-dir go together.")
+
+    cache = {"db_path": db_path, "limit": None, "cache_dir": cache_dir}
+    fetch = {**cache, "workers": workers}
+    # (name, calls the Spotify API, command, its arguments)
+    steps: list[tuple[str, bool, click.Command, dict]] = [
+        ("init-db", False, init_db, {"db_path": db_path, "ddl_path": ddl_path}),
+    ]
+    if user_id is not None:
+        steps.append(
+            (
+                "ingest-history",
+                False,
+                ingest_history,
+                {
+                    "db_path": db_path,
+                    "user_id": user_id,
+                    "history_dir": history_dir,
+                    "apply_ddl": False,
+                    "ddl_path": ddl_path,
+                },
+            )
+        )
+    steps += [
+        ("ingest-track-metadata", True, ingest_track_metadata, cache),
+        ("ingest-track-albums", True, ingest_track_albums, cache),
+        ("fetch-album-cache", True, fetch_album_cache_cmd, fetch),
+        ("ingest-tracks-from-albums", False, ingest_tracks_from_albums, cache),
+        ("ingest-track-artists", True, ingest_track_artists, cache),
+        ("fetch-artist-cache", True, fetch_artist_cache_cmd, fetch),
+        ("ingest-artist-genres", False, ingest_artist_genres, cache),
+        ("link-artist-genres", False, link_artist_genres, cache),
+    ]
+    selected = [step for step in steps if not (skip_api and step[1])]
+
+    for number, (name, uses_api, _command, _kwargs) in enumerate(selected, 1):
+        suffix = " (Spotify API)" if uses_api else ""
+        click.echo(f"{number:>2}. {name}{suffix}")
+    if skip_api:
+        skipped = [name for name, uses_api, _c, _k in steps if uses_api]
+        click.echo(f"Skipping API steps: {', '.join(skipped)}")
+    if dry_run:
+        click.echo("Dry run: nothing executed.")
+        return
+
+    for number, (name, _uses_api, command, kwargs) in enumerate(selected, 1):
+        click.echo(f"\n==> [{number}/{len(selected)}] {name}")
+        ctx.invoke(command, **kwargs)
+
+    click.echo("\n==> status")
+    ctx.invoke(status_cmd, db_path=db_path)
+
+
+if __name__ == "__main__":
+    main()
