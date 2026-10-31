@@ -4,18 +4,25 @@ A tool for analyzing Spotify listening history with more detailed insights than 
 
 ## Screenshots
 
-<!--
-  PLACEHOLDER: add 3-4 dashboard screenshots here (e.g. the overview tab, top
-  artists/tracks, genre trends, social listening). Save the images under
-  docs/images/ and reference them like:
+These use the synthetic demo database (`scripts/make_demo_db.py`); every name
+in them is invented.
 
-  ![Overview](docs/images/overview.png)
+![Wrapped tab: top tracks and artists for a year, with the active filters always shown](docs/images/wrapped.png)
 
-  Remove this comment once real images are added. Do not link images that do
-  not exist.
--->
+![Top albums by album score, and the two-level genre sunburst](docs/images/wrapped-albums-genres.png)
 
-_Screenshots coming soon._
+![Trends tab: monthly plays of the top genres](docs/images/trends-genres.png)
+
+![Social tab: tracks two listeners share, with each one's rank and plays](docs/images/social.png)
+
+## Try it without your own data
+
+A Spotify export can take weeks to arrive. To see the dashboard first:
+
+```bash
+uv run python scripts/make_demo_db.py --db data/db/demo.db
+MUSIC_DB=data/db/demo.db uv run python dashboard/application.py
+```
 
 ## Installation
 
@@ -27,6 +34,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer
 git clone <this-repo-url>
 cd better_spotify_wrapped
 uv sync          # creates .venv and installs runtime + dev dependencies
+                 # (add --extra llm only to run the taxonomy scripts in llm/)
 cp .env.example .env   # then fill in your Spotify credentials
 uv run slopify --help
 ```
@@ -114,6 +122,20 @@ uv run slopify ingest-history \
 ```
 
 **Note:** The ingestion is idempotent - duplicate plays (same user, track, and timestamp) are automatically skipped. You can safely re-run this command if you get updated exports.
+
+### Steps 2-6 in one command
+
+`slopify pipeline` runs every step below in order and finishes with `status`
+(and its exit code). It is safe to re-run; each step only fills what is missing.
+
+```bash
+uv run slopify pipeline --db data/db/music.db \
+  --user-id <your-user-id> --history-dir data/<your-user-id>/listening_history
+```
+
+`--dry-run` lists the steps without running them, `--skip-api` runs only the
+steps that read the local cache, and `--workers N` parallelises the two
+`fetch-*` steps. The individual commands are described below.
 
 ### Step 4: Enrich Track Metadata
 
@@ -216,10 +238,20 @@ Run `uv run slopify <command> --help` for full options. `--db` is accepted by ev
 | `slopify ingest-artist-genres` | Load artist genre evidence from cached artist JSONs | yes | yes |
 | `slopify link-artist-genres` | Link artists to canonical genres | yes | yes |
 | `slopify status` | Report what is populated and what is missing; non-zero exit if attention needed | no | no |
-| `slopify ingest-isrcs` | Fill missing dim_tracks.track_isrc (cache + API) | yes | no |
-| `slopify ingest-duration-explicit` | Fill missing duration_ms and explicit | yes | yes |
+| `slopify pipeline` | Run steps 2-6 in order, then `status` (`--user-id`, `--history-dir`, `--workers`, `--skip-api`, `--dry-run`) | no | yes |
 
-`ingest-track-metadata` already covers what `ingest-isrcs` and `ingest-duration-explicit` do; those two are for targeted backfills. Global option: `-v`/`-vv` for more log output.
+Global option: `-v`/`-vv` for more log output.
+
+### The API cache
+
+Spotify responses are cached in a single SQLite file, `data/api/cache/cache.sqlite`
+(zlib-compressed JSON, about a sixth of the size of the raw responses), so
+re-running a step never re-requests what it already has. IDs Spotify cannot
+resolve are remembered there too and not requested again. A cache from before
+this layout, with one JSON file per ID under `tracks/`, `artists/` and `albums/`,
+is imported automatically the first time each category is used (a few minutes
+for ~600k files). Those old files are left untouched; once a command has run,
+they can be deleted.
 
 ## Running the Dashboard
 

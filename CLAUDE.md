@@ -86,9 +86,9 @@ uv run slopify link-artist-genres --db data/db/music.db
 # Populate tracks from cached album data
 uv run slopify ingest-tracks-from-albums --db data/db/music.db
 
-# Narrower backfills of dim_tracks columns (see `uv run slopify --help` for all 13 commands)
-uv run slopify ingest-isrcs --db data/db/music.db
-uv run slopify ingest-duration-explicit --db data/db/music.db
+# All of the above in order, then `status` (see `uv run slopify --help` for all 12 commands)
+uv run slopify pipeline --db data/db/music.db --user-id <user-id> --history-dir data/<user>/listening_history
+uv run slopify pipeline --dry-run   # list the steps; --skip-api runs only cache-reading steps
 ```
 
 ```bash
@@ -102,6 +102,10 @@ uv run slopify status --db data/db/music.db
 ```bash
 # Run dashboard locally
 uv run python dashboard/application.py
+
+# Synthetic demo database (invented users/artists; safe to screenshot)
+uv run python scripts/make_demo_db.py --db data/db/demo.db
+MUSIC_DB=data/db/demo.db uv run python dashboard/application.py
 ```
 
 The dashboard runs on http://localhost:8050 by default.
@@ -136,9 +140,7 @@ That is the full set of 13 objects. Genre data comes from `artist_genres` only. 
 **src/api/api.py**:
 - `SpotifyDataCollector`: Fetches and caches track/artist/album data from Spotify API
 - Functions like `populate_track_metadata()`, `populate_track_albums()`, `populate_track_artists()` populate database tables from cached API responses
-- Caching: in-process `threading.Lock` only (no file locking); cache writes are atomic (temp file + `os.replace`); unreadable/truncated cache files count as a miss and are refetched; IDs Spotify cannot resolve go in a negative cache (`_dead/`) and are not re-requested
-
-**src/link_artist_genres.py**: Links artists to canonical genres (backs `link-artist-genres`)
+- Caching goes through `src/api/cache.py` (`ApiCache`): one SQLite file, `cache.sqlite`, under the cache root, holding zlib-compressed JSON keyed by (category, id). Writes are transactional (SQLite locking also covers concurrent processes); an undecodable entry counts as a miss and is refetched; IDs Spotify cannot resolve go in a `dead` table and are not re-requested. A legacy one-file-per-ID cache is imported once per category on first use and its files are never modified
 
 **src/load_genre_taxonomy.py**: Loads the hierarchical genre taxonomy into `dim_genres`/`genre_hierarchy`
 
@@ -146,9 +148,15 @@ That is the full set of 13 objects. Genre data comes from `artist_genres` only. 
 
 **src/wrapped.py**: Standalone script that exports top played tracks per year to Excel (legacy)
 
-**llm/**: Offline scripts that generate the genre subgenre taxonomy via an LLM (`get_subgenre_taxonomy.py`)
+**llm/**: Offline scripts that generate the genre subgenre taxonomy via an LLM (`get_subgenre_taxonomy.py`). Their SDKs (`openai`, `google-genai`) are the optional `llm` extra: `uv sync --extra llm`
 
 **scripts/bootstrap_worktree.sh**: Symlinks shared untracked paths (data, `.env`, etc.) into a new git worktree
+
+**scripts/make_demo_db.py**: Builds a synthetic database for trying the dashboard (and the README screenshots)
+
+**src/metrics/play_filter.py**: `build_play_filter()`, the single definition of which plays count (date bounds, December, private sessions, skipped/zero/unknown-reason plays, name and genre exclusions). Both `get_filtered_plays` and the Social tab use it, so the tabs cannot drift apart again
+
+**src/metrics/utils.py**: Shared helpers: `duck_connection()` (open/close or reuse a connection), `register_temp()`, `extract_track_id()` (the one track-URI parser, used by ingest too), `track_play_counts()`, `top_names_sql()`, `ARTIST_GENRE_LABELS_SQL`, and the timezone helpers
 
 **src/db_ingest.py**:
 - `load_history_into_fact_plays()`: Main function to load Spotify JSON exports into database
@@ -174,7 +182,7 @@ That is the full set of 13 objects. Genre data comes from `artist_genres` only. 
 - Trend analysis over time (monthly/daily aggregations)
 
 **dashboard/application.py**:
-- `create_app()`: Initializes Dash app, loads data from DuckDB via `_load_base_dataframe()`
+- `create_app()`: Initializes Dash app, reads user ids and date bounds from DuckDB via `_load_layout_bounds()`; also opts DMC 3 into React 19
 - Uses `dashboard.conn.get_db_connection()` to connect to database
 
 **dashboard/conn.py**:
@@ -187,7 +195,7 @@ That is the full set of 13 objects. Genre data comes from `artist_genres` only. 
   filtered `dcc.Store` and per-chart callbacks read it
 - `search.py`: typed search for every filter dropdown (one factory, one query each)
 - `date_range.py`: reset/preset/manual-change controls, registered once per tab
-- `shell.py`: filter-panel collapse, tab chrome and the light/dark theme
+- `shell.py`: filter-panel collapse, the always-visible active-filter bar with "Reset all filters" and the `role="status"` data line, URL state (`?tab=&user=&year=` read once on load, then kept in step), tab chrome and the light/dark theme
 - `cache.py`: thread-safe LRU caches and their filter-hash keys
 - `helpers.py`: formatting, axis labels, `empty_chart()`, and
   `register_highcharts_renderer()`, which wires an options store to its clientside chart
@@ -207,23 +215,18 @@ The project uses a `.env` file with the following keys:
 
 - `SPOTIFY_CLIENT_ID`: Spotify API client ID (required for API calls)
 - `SPOTIFY_CLIENT_SECRET`: Spotify API client secret (required for API calls)
-- `DATA_DIR`: Optional, legacy only. Base directory for user data (e.g., `data/ben.greenawald`), read by `src/wrapped.py` and the legacy export helpers. The `ingest-*` commands do not need it.
+- `DATA_DIR`: Optional, legacy only. Base directory for user data (e.g., `data/ben.greenawald`), read by `src/wrapped.py`. The `ingest-*` commands do not need it.
 - `MUSIC_DB`: Path to DuckDB database (default: `data/db/music.db`)
 - `SPOTIFY_API_CACHE_DIR`: Override for API cache directory (default: `data/api/cache`)
 - `DISPLAY_TIMEZONE`: IANA zone used to bucket plays by day/month (default: the
   machine's local zone; `UTC` groups by UTC days). `fact_plays.played_at` is
   stored as naive UTC and converted at query time in `get_filtered_plays` and
   `social.py`, so all tabs share one basis.
-- `ENVIRONMENT`: set to "local", "dev", "development", or "test" to let `.env` override existing environment variables. Applied consistently in `dashboard/application.py`, `dashboard/conn.py`, `src/api/api.py` and `src/api/utils.py`, so a shell variable wins over `.env` unless you opt in
+- `ENVIRONMENT`: set to "local", "dev", "development", or "test" to let `.env` override existing environment variables. Applied consistently in `dashboard/application.py`, `dashboard/conn.py` and `src/api/api.py`, so a shell variable wins over `.env` unless you opt in
 
 ### API Caching
 
-Spotify API responses are cached in `data/api/cache/` organized by resource type:
-- `tracks/`: Track metadata JSON files (keyed by track ID)
-- `artists/`: Artist metadata JSON files (keyed by artist ID)
-- `albums/`: Album metadata JSON files (keyed by album ID)
-
-Each category also has a `_dead/` subdirectory of marker files for IDs Spotify cannot resolve (negative cache). Writes are atomic (temp file + `os.replace`) and corrupt files are refetched; there is no file locking.
+Spotify API responses are cached in `data/api/cache/cache.sqlite` (`src/api/cache.py`): tables `items` (category `tracks`/`artists`/`albums`, id, zlib-compressed JSON payload), `dead` (IDs Spotify cannot resolve; never re-requested) and `imported`. Populate commands stream a category with `iter_cached()`. An older cache of one JSON file per ID in `tracks/`, `artists/`, `albums/` (with `_dead/` markers) is imported automatically the first time each category is used; the files are left in place and can be deleted afterwards.
 
 ### Code Style
 
@@ -238,6 +241,6 @@ Each category also has a `_dead/` subdirectory of marker files for IDs Spotify c
 
 - Tests in `tests/` directory
 - Use pytest for all tests
-- `conftest.py` provides shared fixtures
+- `conftest.py` holds shared fixtures; the Chrome/ChromeDriver setup lives in `test_application.py`, the only browser test, so unit-test runs do not pay for it
 - Test files: `test_*.py` pattern
 - Pre-commit hook runs tests but skips `test_app_starts` (slow integration test)

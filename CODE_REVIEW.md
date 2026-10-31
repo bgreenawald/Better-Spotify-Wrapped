@@ -1,50 +1,91 @@
 # Slopify Wrapped — Consolidated Code Review
 
-**Last updated:** 2026-10-29 against `690f11c`.
+**Last updated:** 2026-10-29 against `690f11c`; fix progress updated 2026-10-31.
 
-> **Fix progress (corrected 2026-10-31).** An earlier version of this note
-> said every finding had been addressed apart from the deferrals below. That
-> was wrong: a re-audit of each item against the code found the ones listed
-> under **Still open** below. Resolved: **all P0**, **P1 #1-#13**, repo
-> posture (license, seed data), the P2 ingest section, most of the docs and
-> tooling section, empty states, the palette, polling and most accessibility
-> items, the connection context manager, the `WHERE` injection, the unbound
-> `conn`, logging for every swallowed exception, and the `callbacks.py` split.
-> Tests went **7 -> 165**.
+> **Fix progress (2026-10-31, second pass).** Every item the earlier re-audit
+> listed under "Still open" is now resolved, apart from the deliberate
+> deferrals at the end of this note. Tests went **7 -> 165 -> 191**. Every
+> metric was compared against the previous code on the live database before
+> and after: outputs are identical except where noted below as a fix.
 >
-> **Still open (re-audit 2026-10-31), not deferred, just not done:**
-> - *Dashboard behaviour:* the daily chart still drops every day whose top
->   song had one play (`wrapped.py` `> 1` filters) and keeps the legacy grid
->   fallback; its layout heading duplicates its chart title; trend tables
->   format percentages with `.2g` (renders `1.2e+01`) and wire
->   `row_selectable`/`column_selectable` to nothing, outside any `dcc.Loading`;
->   "Last 2y/5y" are `2*365`/`5*365` days; there is no active-filter summary
->   or "Reset all filters" (only the toggle renames were done); "Percentage",
->   "Top Song Play Count" and similar have no tooltips; no `role="status"`
->   live region; no URL state; one media query.
-> - *#7:* filtering is still implemented separately in `get_filtered_plays`
->   and `social._base_plays_sql` (aligned, but not one builder).
-> - *Code structure:* the `close_conn`/register boilerplate (Jun #4) remains
->   in `metrics.py` and `trends.py`; `_register_list_param` is duplicated
->   (`preprocessing.py`, `social.py`), as are the "top 2 artists"
->   `STRING_AGG` (4x) and track-ID extraction (`db_ingest`, `metrics.utils`);
->   the non-DuckDB branches in `metrics.py` are still there; one
->   function-level import remains in `wrapped.py`; legacy entry points remain
->   (`src/api/utils.py` click group, `src/link_artist_genres.py` `__main__`,
->   `ingest-isrcs`/`ingest-duration-explicit`); `LIMIT {int(...)}` (2x);
->   `tests/__init__.py`.
-> - *Performance:* the one-file-per-ID API cache; `REGEXP_REPLACE` in
->   `artist_id` joins (3x); `v_primary_artist_per_track` recomputed per query;
->   the pandas round-trips and re-registration; the sunburst's repeated CTEs.
-> - *Tests:* the Chrome fixture in `conftest.py` is still autouse for every
->   test; nothing tests `get_genre_trends`, `get_artist_trends`,
->   `get_track_trends`, `get_playcount_by_day`, `get_genre_sunburst_rows` or
->   the `populate_*` functions.
-> - *Docs/tooling:* README screenshots are a placeholder; `openai` and
->   `google-genai` are runtime dependencies though only `llm/` uses them; no
->   `slopify pipeline` command.
+> **Resolved in this pass:**
+> - *Dashboard behaviour:* the daily chart now plots every day in the range
+>   (days with no plays as 0; the `> 1` filters, which hid 170 of 334 days in a
+>   sample year, and the legacy grid fallback are gone) and its tooltip gives
+>   the day's total too; no chart repeats its card heading; trend tables format
+>   shares as `.2f` with labelled units ("Share of plays (%)"), carry header
+>   tooltips, have no dead row/column selection, and sit inside `dcc.Loading`;
+>   "Last 2y/5y" are calendar offsets; an always-visible filter bar names every
+>   active filter and has **Reset all filters**; the unexplained metrics
+>   (percentages, Unique Tracks, Average Hours per Day, Exclude Parent Genres,
+>   every Wrapped statistic) have tooltips; a `role="status"` line announces
+>   what loaded, including "no plays match"; tab, user and year live in the
+>   URL; and there are tablet and phone breakpoints plus a Highcharts
+>   responsive rule that drops the desktop label margin below 600px (verified
+>   at 375px: no horizontal scroll).
+> - *#7:* `src/metrics/play_filter.py` is the one filter builder; Wrapped,
+>   Trends and Social all use it. Verified identical to the old filters on
+>   15 live filter combinations.
+> - *Code structure:* `duck_connection()`/`register_temp()` replace the
+>   `close_conn` boilerplate and the non-DuckDB branches; `register_list_param`,
+>   `extract_track_id` (now also used by ingest, and stricter: it no longer
+>   reads `spotify:episode:x` as a track) and `top_names_sql()` (the
+>   "top 2 artists" aggregate) each exist once, as does the genre-label CTE
+>   (`ARTIST_GENRE_LABELS_SQL`, now sorted, which also makes `update_tab_2_data`
+>   deterministic); limits are bound parameters; the function-level imports are
+>   hoisted; `src/api/utils.py`, `src/link_artist_genres.py`, `ingest-isrcs`,
+>   `ingest-duration-explicit` and `tests/__init__.py` are deleted. The Trends
+>   validation layout is now generated from the function that renders the
+>   sections rather than a hand-kept copy.
+> - *Performance:* the API cache is one SQLite file (`src/api/cache.py`), zlib
+>   compressed (163 MB of sample files became 26 MB), with transactional writes
+>   and the negative cache as a table; an existing per-file cache is imported
+>   once on first use (~3 min for 620k files; verified byte-for-byte on a
+>   sample) and the old files are left for the owner to delete. The regex
+>   joins are gone (`artist_genres.artist_id` is a foreign key to the bare ID).
+>   The genre metrics reuse the primary artist the filter already resolved
+>   instead of re-running `v_primary_artist_per_track`. The sunburst joins plays
+>   to genres once instead of eight times, which also stops a multi-parent
+>   genre being double-counted (none exist in the live data today).
+>   `get_top_albums` lost a per-album pandas groupby: **16.7 s -> 0.47 s**
+>   all-time, 1.2 s -> 0.05 s per year, identical output. `get_artist_trends`
+>   is one SQL pass: 1.8 s -> 0.04 s. The Wrapped store is a few hundred KB
+>   (was ~21 MB): the daily series ships one row per day, not per (day, song),
+>   and albums ship only the ten charted.
+> - *Tests:* the Chrome fixture is requested only by the browser test (which
+>   now passes, see below); new tests cover the trend, daily and sunburst
+>   metrics by value, every `populate_*` function against a pre-filled cache,
+>   the cache store and legacy import, `slopify pipeline`, and the shell
+>   helpers.
+> - *Docs/tooling:* README screenshots, taken from a synthetic database built
+>   by `scripts/make_demo_db.py` (no real names); `openai`/`google-genai` are
+>   the optional `llm` extra; `slopify pipeline` runs the documented sequence
+>   with `--dry-run`, `--skip-api`, `--workers` and a closing `status` (no
+>   `--force-refresh`: no step can refresh what it already filled).
 >
-> **Five defects were found that this review did not record:**
+> **Found while doing this, not in the review:**
+> 1. The uncommitted `uv.lock` moved DuckDB to 2.0, which refuses a
+>    `register()` while a `fetchone()` result is still open; re-ingest crashed.
+>    All 24 `fetchone()` calls are now `fetchall()`.
+> 2. The same lock moved Dash to 4.5 and dash-mantine-components to 3.0, which
+>    needs React 19 while Dash still loads 18: the dashboard rendered a blank
+>    page. `application.py` now opts in to React 19. Dash 4 also moved
+>    `labelClassName` onto an inner span, so the radio pills lost their
+>    selected state; the CSS covers both markups, and the hidden inputs are now
+>    visually hidden rather than `display:none`, so they are keyboard-focusable.
+> 3. `if __name__ == "__main__": main()` sat above the `status` command in
+>    `cli.py`, so `python -m src.cli status` did not know the command.
+> 4. Local environment, not code: Python 3.13 skips `.pth` files carrying the
+>    macOS "hidden" flag, which uv sets on the editable install, so
+>    `uv run slopify` failed with `No module named 'src'`. Fix with
+>    `chflags nohidden .venv/lib/python3.13/site-packages/*.pth`; it recurs
+>    whenever uv reinstalls the package.
+>
+> **Two output changes, both fixes:** ranks and sunburst values are ints where
+> they were floats; and artist trends now list top tracks for plays with no
+> resolved artist (the pandas groupby used to drop those groups).
+>
+> **From the first pass -- five defects this review did not record:**
 > 1. The album cache had the same unreachable-writer problem as the artist
 >    cache (P0 #2 covered artists only), so `ingest-tracks-from-albums` had no
 >    input on a fresh install.
@@ -61,42 +102,20 @@
 > **One correction to this review:** the suggested `#158a3e` for WCAG contrast
 > measures 4.43:1, still under the 4.5 threshold. `#127a36` (5.44:1) is used.
 >
-> **Deliberately deferred, with reasons:**
-> - Artist and track *trend series* remain keyed by display name: the Trends
->   dropdowns pass names as their option values, so re-keying them changes a UI
->   contract. Not done with the split below, which deliberately changed no
->   behaviour; it is its own change.
-> - **Since done:** `callbacks.py` is split into per-tab modules (`wrapped`,
->   `trends`, `social`) plus `search`, `date_range`, `shell`, `cache` and
->   `helpers`; it now only wires them together. The duplication is gone: the
->   search callbacks (6, not 7) are one factory, the two date-preset machines
->   are one registered twice, the three trend graphs share their series, table
->   and chart-options builders, and the nine clientside renderer registrations
->   are one helper. Verified as a pure refactor: the registered callback graph
->   is identical (35 server + 10 clientside), the trend graphs give identical
->   output on real data across 36 input combinations, and the new search and
->   date-range tests pass against both the old and new code.
-> - **Since done:** the dead `is_dark = False` colour branches are gone from
->   every figure callback; server options now carry no theme colours at all.
->   Checked by hashing each chart's final rendered options in both themes
->   before and after: 19 of 20 chart/theme pairs are identical. The 20th is a
->   fix: the Venn renderer does not merge the theme over its options, so its
->   baked-in `"white"` background won in dark mode and drew a white frame
->   around the dark plot area. It is now dark.
-> - Still open from the refactor section: moving figure construction into pure
->   `dashboard/figures/` functions. The Top Genres sunburst also still sends a
->   seven-green `colors` list that the theme's palette always overrides.
-> - `update_tab_2_data` is not deterministic: the order of genres inside an
->   artist's or track's genre list varies between identical calls (a list
->   aggregate with no ORDER BY). Cosmetic, but it defeats output comparisons.
-> - The 21 MB `dcc.Store` payload still ships to the browser; the theme-flip
->   re-render that made it hurt most is fixed, but moving it to a server-side
->   cache is a separate piece of work.
+> **Still deliberately deferred, with reasons:**
+> - Artist and track *trend series* stay keyed by display name: the Trends
+>   dropdowns pass names as their option values, so re-keying changes a UI
+>   contract.
+> - Moving figure construction into pure `dashboard/figures/` functions.
 > - A type checker: a trial mypy run gave 31 errors across 6 files and cannot
 >   run over `dashboard/` without package-base fixes. It needs its own pass.
-> - The **P3 "New visuals"** section is a list of enhancements, not defects;
->   none are implemented. The data and metrics they need are now in place, and
->   `get_listening_diversity_by_month` delivers #9 (Shannon entropy) already.
+> - Each metric still registers its slice of the filtered frame with DuckDB.
+>   Measured at 0.5 ms per registration (it is zero-copy), so collapsing them
+>   into one temp table would not be noticeable.
+> - `MODE()` picks arbitrarily among equally common spellings ("Off the Main
+>   Drag" / "Off The Main Drag"), so a few Social region lists vary between
+>   identical runs. This predates these changes.
+> - The **P3 "New visuals"** section is a list of enhancements, not defects.
 > - `llm/all_subgenres.txt` (46 KB of tracked generated data) and the vendored
 >   Highcharts licensing posture are left for a decision by the owner.
 
