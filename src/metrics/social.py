@@ -74,7 +74,7 @@ def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool =
                 # Wrapped's terms.
                 "counts AS (\n",
                 f"  SELECT b.user_id, {track_entity_id} AS entity_id,\n",
-                "         MODE(t.track_name) AS entity_name,\n",
+                "         MODE(t.track_name ORDER BY t.track_name) AS entity_name,\n",
                 "         COUNT(*) AS play_count\n",
                 "  FROM base b\n",
                 "  JOIN dim_tracks t ON t.track_id = b.track_id\n",

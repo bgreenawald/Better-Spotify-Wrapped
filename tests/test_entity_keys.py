@@ -202,3 +202,29 @@ def test_metrics_still_work_without_the_schema() -> None:
 
     assert int(tracks["play_count"].sum()) == 4
     assert int(artists["play_count"].sum()) == 4
+
+
+def test_tied_spellings_resolve_the_same_way_every_time() -> None:
+    """Equally common spellings of one recording must not flip between calls.
+
+    Plain MODE() picks arbitrarily among ties, so the displayed title (and the
+    Social tab's name-ordered lists) could differ between identical runs.
+    """
+    import duckdb
+
+    from src.metrics.metrics import get_most_played_tracks
+
+    plays = pd.DataFrame(
+        {
+            "track_id": ["t1"] * 4,
+            "master_metadata_track_name": ["Off the Main Drag", "Off The Main Drag"] * 2,
+            "master_metadata_album_artist_name": ["Artist"] * 4,
+            "artist_id": ["a1"] * 4,
+        }
+    )
+    names = set()
+    for _ in range(25):
+        con = duckdb.connect()
+        names.add(get_most_played_tracks(plays.sample(frac=1), con=con)["track_name"].iloc[0])
+        con.close()
+    assert names == {"Off The Main Drag"}

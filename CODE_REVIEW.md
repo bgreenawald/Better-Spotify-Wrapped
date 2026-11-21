@@ -81,6 +81,12 @@
 >    `chflags nohidden .venv/lib/python3.13/site-packages/*.pth`; it recurs
 >    whenever uv reinstalls the package.
 >
+> **Since fixed:** `MODE()` picked arbitrarily among equally common
+> spellings ("Off the Main Drag" / "Off The Main Drag"), so a few Social
+> region lists varied between identical runs. Every `MODE` now breaks ties
+> alphabetically (`MODE(x ORDER BY x)`); five identical 3-user runs on the
+> live data now give one result.
+>
 > **Two output changes, both fixes:** ranks and sunburst values are ints where
 > they were floats; and artist trends now list top tracks for plays with no
 > resolved artist (the pandas groupby used to drop those groups).
@@ -112,9 +118,6 @@
 > - Each metric still registers its slice of the filtered frame with DuckDB.
 >   Measured at 0.5 ms per registration (it is zero-copy), so collapsing them
 >   into one temp table would not be noticeable.
-> - `MODE()` picks arbitrarily among equally common spellings ("Off the Main
->   Drag" / "Off The Main Drag"), so a few Social region lists vary between
->   identical runs. This predates these changes.
 > - The **P3 "New visuals"** section is a list of enhancements, not defects.
 > - `llm/all_subgenres.txt` (46 KB of tracked generated data) and the vendored
 >   Highcharts licensing posture are left for a decision by the owner.

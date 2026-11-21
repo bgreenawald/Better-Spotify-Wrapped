@@ -115,10 +115,12 @@ def get_most_played_tracks(
                     recording_key,
                     COUNT(*) AS play_count,
                     -- A recording can carry slightly different titles across
-                    -- releases; show the most frequent spelling.
-                    MODE(track_name) AS track_name,
-                    MODE(artist) AS artist,
-                    MODE(artist_id) AS artist_id
+                    -- releases; show the most frequent spelling. ORDER BY
+                    -- breaks ties alphabetically: plain MODE() picked
+                    -- arbitrarily, so identical calls could disagree.
+                    MODE(track_name ORDER BY track_name) AS track_name,
+                    MODE(artist ORDER BY artist) AS artist,
+                    MODE(artist_id ORDER BY artist_id) AS artist_id
                 FROM keyed
                 WHERE recording_key IS NOT NULL
                 GROUP BY 1
@@ -606,8 +608,8 @@ def get_most_played_artists(
             ), stats AS (
                 SELECT
                     artist_key,
-                    MODE(artist) AS artist,
-                    MODE(artist_id) AS artist_id,
+                    MODE(artist ORDER BY artist) AS artist,
+                    MODE(artist_id ORDER BY artist_id) AS artist_id,
                     COUNT(*) AS play_count,
                     COUNT(DISTINCT recording_key) AS unique_tracks
                 FROM keyed
