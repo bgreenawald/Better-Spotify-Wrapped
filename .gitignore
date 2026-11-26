@@ -83,8 +83,7 @@ tmp/
 listening_history
 data
 
-# Genre info
-genre_taxonomy_results.json
+# Genre info (genre_taxonomy_results.json is tracked: load-genre-taxonomy reads it)
 resources
 
 # Claude

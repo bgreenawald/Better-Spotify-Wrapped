@@ -22,7 +22,7 @@ import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc  # type: ignore
 import duckdb
 import pandas as pd
-from dash import Dash, _dash_renderer, html
+from dash import Dash, _dash_renderer
 from dotenv import load_dotenv
 
 # dash-mantine-components 3 requires React 19, but Dash still loads React 18
@@ -33,7 +33,7 @@ if int(dmc.__version__.split(".")[0]) >= 3:
 
 from dashboard.callbacks.callbacks import register_callbacks
 from dashboard.callbacks.trends import TREND_SELECTIONS, trend_section
-from dashboard.conn import get_db_connection
+from dashboard.conn import DatabaseUnavailableError, get_db_connection
 from dashboard.layouts.layouts import create_layout
 from src.metrics.utils import local_ts_sql
 
@@ -78,11 +78,16 @@ def _load_layout_bounds(conn: duckdb.DuckDBPyConnection) -> pd.DataFrame:
         GROUP BY user_id, yr
         ORDER BY user_id, yr
     """
-    agg = conn.execute(sql).df()
+    empty = pd.DataFrame({"user_id": pd.Series(dtype=str), "ts": pd.Series(dtype="datetime64[ns]")})
+    try:
+        agg = conn.execute(sql).df()
+    except duckdb.CatalogException:
+        # No schema at all (a fresh file, or MUSIC_DB=":memory:"). The page
+        # still loads, with empty filters, and the log says what to run.
+        logger.warning("fact_plays does not exist; run `slopify init-db` and the ingest steps.")
+        return empty
     if agg.empty:
-        return pd.DataFrame(
-            {"user_id": pd.Series(dtype=str), "ts": pd.Series(dtype="datetime64[ns]")}
-        )
+        return empty
 
     rows = pd.concat(
         [
@@ -110,7 +115,11 @@ def create_app() -> Dash:
     """
     # Path to dashboard assets directory
     assets_path = Path(__file__).parent / "assets"
-    # Initialize Dash app with external Bootstrap stylesheet
+    # Highcharts and its modules are plain files in assets/, which Dash serves
+    # as <script> tags in alphabetical order: highcharts.js first, then
+    # highcharts_renderer.js, sunburst.js (which bundles treemap) and venn.js.
+    # That is the only way they are loaded; the renderer no longer injects
+    # them a second time (Highcharts error #16).
     app = Dash(
         __name__,
         title="Slopify Wrapped",
@@ -152,18 +161,42 @@ def create_app() -> Dash:
     # The validation layout adds the Trends sections, which are mounted one at
     # a time, so Dash can check callbacks against every id they use. They come
     # from the same function that renders them rather than a hand-kept copy.
-    validation_children = [
-        create_layout(history_df),
-        *(trend_section(selection, history_df) for selection in TREND_SELECTIONS),
-    ]
-    # Keep validation layout minimal and avoid duplicating MantineProvider IDs
-    app.validation_layout = html.Div(validation_children)
+    # It reuses `base_layout` (building it twice doubled start-up work) and
+    # keeps the provider, since the theme callback writes to `mantine-provider`.
+    app.validation_layout = dmc.MantineProvider(
+        id="mantine-provider",
+        children=[
+            base_layout,
+            *(trend_section(selection, history_df) for selection in TREND_SELECTIONS),
+        ],
+    )
+
+    # A callback that cannot open the database (an ingest holds the write
+    # lock) answers 503 with the explanation instead of a bare 500 traceback.
+    @app.server.errorhandler(DatabaseUnavailableError)
+    def _database_unavailable(error: DatabaseUnavailableError):
+        return str(error), 503
+
     register_callbacks(app, history_df)
     logger.info("App initialization complete.")
 
     return app
 
 
+def debug_enabled() -> bool:
+    """Whether to run the Dash dev server in debug mode.
+
+    Off unless `DASH_DEBUG` is set to a true value: debug mode serves an
+    interactive debugger that runs arbitrary code, so it must be asked for.
+    """
+    return os.environ.get("DASH_DEBUG", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 if __name__ == "__main__":
-    app = create_app()
-    app.run(debug=True)
+    try:
+        app = create_app()
+    except (DatabaseUnavailableError, OSError) as e:
+        # A missing or locked database is an operator problem with a known
+        # remedy; say it without a traceback.
+        sys.exit(f"Cannot start the dashboard: {e}")
+    app.run(debug=debug_enabled())

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs
 
 import dash
 import pandas as pd
@@ -35,10 +35,35 @@ def parse_url_state(search: str | None) -> dict[str, str]:
     return {k: v[0] for k, v in query.items() if k in ("tab", "user", "year") and v}
 
 
-def build_url_search(tab: str | None, user: str | None, year: object) -> str:
-    """The query string recording the current tab, user and year."""
-    state = {"tab": tab, "user": user, "year": year}
-    return "?" + urlencode({k: v for k, v in state.items() if v not in (None, "")})
+# Keeps the address bar in step with the tab, user and year, so the page can
+# be bookmarked or shared as it stands.
+#
+# It replaces the current history entry instead of pushing one. Writing
+# `url.search` from a callback pushed an entry per change, but nothing applies
+# a URL after the first load, so Back stepped through addresses that left the
+# page untouched. Now Back leaves the dashboard, as it would any single page.
+#
+# `_dashprivate_pushstate` is the event dcc.Location listens for to re-read
+# window.location; firing it keeps `url.search` current for callbacks that
+# read it as State (the year dropdown's) without Location pushing anything.
+SYNC_URL_JS = """
+function (tab, user, year) {
+    var params = new URLSearchParams();
+    [["tab", tab], ["user", user], ["year", year]].forEach(function (pair) {
+        if (pair[1] !== null && pair[1] !== undefined && pair[1] !== "") {
+            params.set(pair[0], pair[1]);
+        }
+    });
+    var search = "?" + params.toString();
+    if (search !== window.location.search) {
+        window.history.replaceState(
+            window.history.state, "", window.location.pathname + search + window.location.hash
+        );
+        window.dispatchEvent(new CustomEvent("_dashprivate_pushstate"));
+    }
+    return window.dash_clientside.no_update;
+}
+"""
 
 
 def describe_filters(
@@ -73,8 +98,22 @@ def describe_filters(
     return [html.Span("Filters:", className="filter-chips-label"), *chips]
 
 
-def describe_data(tab: str | None, wrapped, trends, social, user, year) -> str:
-    """A one-line account of what the active tab is showing."""
+def describe_data(tab: str | None, wrapped, trends, social, user=None, year=None) -> str:
+    """A one-line account of what the active tab is showing.
+
+    Args:
+        tab: The active tab.
+        wrapped: The Wrapped tab's store payload.
+        trends: The Trends tab's store payload.
+        social: The Social tab's store payload.
+        user: The user dropdown's value, used only when the payload does not
+            say whose plays it counted.
+        year: The year dropdown's value, used likewise.
+
+    A payload's own `user`/`year` win: the dropdowns may already have moved on
+    to a selection whose data has not arrived, and the line must describe the
+    numbers on screen.
+    """
     if tab == "social":
         if not social:
             return ""
@@ -83,10 +122,18 @@ def describe_data(tab: str | None, wrapped, trends, social, user, year) -> str:
         counts = social.get("user_counts") or {}
         if not any(counts.values()):
             return "No plays match these filters for the selected users."
-        return "Comparing " + ", ".join(f"{u} ({n:,} plays)" for u, n in counts.items())
+        labels = social.get("user_labels") or {}
+        line = "Comparing " + ", ".join(
+            f"{labels.get(u) or u} ({n:,} plays)" for u, n in counts.items()
+        )
+        return f"{line}. {social['notice']}" if social.get("notice") else line
     data = trends if tab == "trends" else wrapped
     if not data or "play_count" not in data:
         return ""
+    # Trends records its filters, user included; Wrapped may name them outright.
+    filters = data.get("filters") if isinstance(data.get("filters"), dict) else {}
+    user = data.get("user") or filters.get("user_id") or user
+    year = data.get("year") or year
     plays = int(data["play_count"])
     scope = f" in {year}" if tab != "trends" and year else ""
     if plays == 0:
@@ -138,10 +185,10 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         return describe_data(tab, wrapped, trends, social, user, year)
 
     # URL state. Read once on load (pathname never changes; search is a
-    # State), then written whenever the tab, user or year changes. Reading
-    # search as an Input would make the two callbacks a cycle. The year is
-    # applied by the year dropdown's own callback (callbacks/wrapped.py),
-    # since only it knows which years the user has.
+    # State), then rewritten in the browser whenever the tab, user or year
+    # changes (SYNC_URL_JS). The year is applied by the year dropdown's own
+    # callback (callbacks/wrapped.py), since only it knows which years the
+    # user has.
     @app.callback(
         Output("main-tabs", "value"),
         Output("user-id-dropdown", "value"),
@@ -157,15 +204,16 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             user if user in known_users else dash.no_update,
         )
 
-    @app.callback(
-        Output("url", "search"),
+    # No Output: the browser's address bar is the thing written. It waits for
+    # the first change rather than running on load, so a URL being applied is
+    # not overwritten with the defaults it is about to replace.
+    app.clientside_callback(
+        SYNC_URL_JS,
         Input("main-tabs", "value"),
         Input("user-id-dropdown", "value"),
         Input("year-dropdown", "value"),
         prevent_initial_call=True,
     )
-    def record_url_state(tab, user, year):
-        return build_url_search(tab, user, year)
 
     @app.callback(
         Output("collapse", "is_open"),
@@ -194,62 +242,24 @@ def register(app: Dash, df: pd.DataFrame) -> None:
     def disable_user_dropdown_on_social(tab_value: str):
         return tab_value == "social"
 
-    @app.callback(
-        [
-            Output("theme-toggle", "checked"),
-            Output("app-container", "className"),
-            Output("theme-store", "data"),
-        ],
-        [
-            Input("theme-store", "data"),
-            Input("theme-toggle", "checked"),
-        ],
-        prevent_initial_call=False,
-    )
-    def handle_theme(theme_data, toggle_value):
-        """Handle theme initialization and toggling.
-
-        This callback manages both theme initialization from localStorage
-        and theme toggling from the toggle switch, preventing callback conflicts.
-
-        Args:
-            theme_data (dict): Stored theme data from localStorage.
-            toggle_value (bool): Current state of the theme toggle switch.
-
-        Returns:
-            tuple: Toggle value, theme class name, icon, and theme data to store.
-        """
-        ctx = dash.callback_context
-
-        # Determine which input triggered the callback
-        if not ctx.triggered:
-            # Initial load - use stored theme data
-            is_dark = theme_data.get("dark", False) if theme_data else False
-        else:
-            trigger_id = ctx.triggered[0]["prop_id"].split(".")[0]
-
-            if trigger_id == "theme-store":
-                # Theme initialization from storage
-                is_dark = theme_data.get("dark", False) if theme_data else False
-            elif trigger_id == "theme-toggle":
-                # Theme toggle from user interaction
-                is_dark = toggle_value if toggle_value is not None else False
-            else:
-                # Fallback
-                is_dark = False
-
-        theme_class = "dark-theme" if is_dark else ""
-        theme_store_data = {"dark": is_dark}
-
-        return is_dark, theme_class, theme_store_data
-
-    # Update Mantine provider theme for dmc components
-    @app.callback(
+    # Theme. Both callbacks run in the browser (assets/theme_clientside.js), so
+    # switching costs no request and `theme-store` is never a server-callback
+    # input. That script also applies the stored theme to <body> as it loads,
+    # before Dash renders, so a dark-mode user does not see a light page first.
+    app.clientside_callback(
+        dash.ClientsideFunction(namespace="theme", function_name="sync"),
+        Output("theme-toggle", "checked"),
+        Output("app-container", "className"),
+        Output("theme-store", "data"),
         Output("mantine-provider", "forceColorScheme"),
-        Output("mantine-provider", "theme"),
         Input("theme-store", "data"),
+        Input("theme-toggle", "checked"),
     )
-    def set_mantine_theme(theme_data):
-        is_dark = bool(theme_data and theme_data.get("dark"))
-        scheme = "dark" if is_dark else "light"
-        return scheme, {"primaryColor": "green"}
+
+    # Keep the filter-panel button's accessible state in step with the panel.
+    app.clientside_callback(
+        dash.ClientsideFunction(namespace="shell", function_name="describe_collapse_button"),
+        Output("collapse-button", "aria-expanded"),
+        Output("collapse-button", "aria-label"),
+        Input("collapse", "is_open"),
+    )

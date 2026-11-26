@@ -1,0 +1,12150 @@
+{
+  "american metalcore": [
+    "metal"
+  ],
+  "indie pop rap": [
+    "pop",
+    "rap"
+  ],
+  "violin": [
+    "classical",
+    "opera",
+    "folk",
+    "country",
+    "jazz",
+    "pop",
+    "rock",
+    "soundtrack",
+    "world",
+    "blues"
+  ],
+  "portland hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "soundtrack": [],
+  "glam metal": [
+    "metal",
+    "rock"
+  ],
+  "hard rock": [
+    "rock",
+    "metal"
+  ],
+  "la pop": [
+    "pop",
+    "world"
+  ],
+  "brazilian power metal": [
+    "metal"
+  ],
+  "traditional folk": [
+    "folk",
+    "world"
+  ],
+  "rap": [],
+  "alternative metal": [
+    "metal",
+    "rock"
+  ],
+  "louisiana blues": [
+    "blues"
+  ],
+  "christian rock": [
+    "rock",
+    "gospel"
+  ],
+  "folk rock": [
+    "folk",
+    "rock"
+  ],
+  "psychedelic rock": [
+    "rock"
+  ],
+  "funk rock": [
+    "funk",
+    "rock"
+  ],
+  "focus": [
+    "new age",
+    "classical",
+    "electronica"
+  ],
+  "riot grrrl": [
+    "rock"
+  ],
+  "deep christian rock": [
+    "gospel",
+    "rock"
+  ],
+  "classical piano": [
+    "classical"
+  ],
+  "american choir": [
+    "classical",
+    "gospel"
+  ],
+  "danish post-punk": [
+    "rock"
+  ],
+  "noise rock": [
+    "rock"
+  ],
+  "dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "melodic techno": [
+    "edm",
+    "electronica"
+  ],
+  "post-teen pop": [
+    "pop"
+  ],
+  "traditional blues": [
+    "blues"
+  ],
+  "jazz saxophone": [
+    "jazz"
+  ],
+  "sacramento hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "liquid funk": [
+    "edm",
+    "electronica",
+    "funk"
+  ],
+  "raga rock": [
+    "rock",
+    "world"
+  ],
+  "lo-fi study": [
+    "electronica",
+    "hip hop"
+  ],
+  "russian edm": [
+    "edm",
+    "electronica"
+  ],
+  "easy listening": [
+    "pop",
+    "classical",
+    "jazz",
+    "new age"
+  ],
+  "wonky": [
+    "electronica"
+  ],
+  "dirty south rap": [
+    "hip hop",
+    "rap"
+  ],
+  "colombian pop": [
+    "pop",
+    "world"
+  ],
+  "viral pop": [
+    "pop"
+  ],
+  "spiritual jazz": [
+    "jazz",
+    "gospel"
+  ],
+  "crunk": [
+    "hip hop",
+    "rap"
+  ],
+  "new tribe": [
+    "world",
+    "edm",
+    "electronica"
+  ],
+  "icelandic singer-songwriter": [
+    "folk",
+    "world"
+  ],
+  "acoustic chill": [
+    "folk",
+    "pop"
+  ],
+  "german metal": [
+    "metal"
+  ],
+  "hurdy-gurdy": [
+    "folk",
+    "world"
+  ],
+  "montreal indie": [
+    "rock",
+    "pop"
+  ],
+  "canadian indie": [
+    "rock",
+    "pop"
+  ],
+  "reggaeton flow": [
+    "reggae",
+    "hip hop",
+    "rap"
+  ],
+  "boston hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "russian orchestra": [
+    "classical",
+    "world"
+  ],
+  "uk tech house": [
+    "edm",
+    "electronica"
+  ],
+  "brass band pop": [
+    "pop"
+  ],
+  "tech house": [
+    "edm",
+    "electronica"
+  ],
+  "welsh indie": [
+    "rock"
+  ],
+  "symphonic deathcore": [
+    "metal",
+    "classical"
+  ],
+  "vogue": [
+    "edm",
+    "electronica",
+    "pop"
+  ],
+  "disco": [
+    "funk",
+    "pop",
+    "r&b",
+    "soul"
+  ],
+  "p funk": [
+    "funk"
+  ],
+  "ukrainian contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "american orchestra": [
+    "classical"
+  ],
+  "swedish experimental": [
+    "world"
+  ],
+  "ocean": [
+    "new age"
+  ],
+  "norwegian indie": [
+    "rock",
+    "pop"
+  ],
+  "scandinavian r&b": [
+    "r&b",
+    "world"
+  ],
+  "deep talent show": [],
+  "nightcore": [
+    "edm",
+    "electronica",
+    "pop"
+  ],
+  "progressive trance": [
+    "edm",
+    "electronica"
+  ],
+  "anime": [
+    "soundtrack",
+    "pop"
+  ],
+  "memphis soul": [
+    "soul",
+    "r&b"
+  ],
+  "pop nacional": [
+    "pop",
+    "world"
+  ],
+  "downtempo": [
+    "electronica"
+  ],
+  "contemporary folk": [
+    "folk"
+  ],
+  "mallet": [
+    "classical",
+    "jazz",
+    "world"
+  ],
+  "norwegian singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "protopunk": [
+    "rock"
+  ],
+  "underground power pop": [
+    "pop",
+    "rock"
+  ],
+  "wassoulou": [
+    "world",
+    "folk"
+  ],
+  "mongolian alternative": [
+    "world",
+    "rock"
+  ],
+  "grupera": [
+    "pop",
+    "world"
+  ],
+  "library music": [
+    "soundtrack"
+  ],
+  "cowboy western": [
+    "country",
+    "folk"
+  ],
+  "nashville sound": [
+    "country",
+    "pop"
+  ],
+  "operatic pop": [
+    "opera",
+    "pop"
+  ],
+  "israeli jazz": [
+    "jazz",
+    "world"
+  ],
+  "tango": [
+    "world",
+    "folk"
+  ],
+  "uk dnb": [
+    "edm",
+    "electronica"
+  ],
+  "classical jazz fusion": [
+    "classical",
+    "jazz"
+  ],
+  "velha guarda": [
+    "world",
+    "folk"
+  ],
+  "sound": [
+    "soundtrack"
+  ],
+  "instrumental stoner rock": [
+    "rock",
+    "metal"
+  ],
+  "collage pop": [
+    "pop"
+  ],
+  "vintage chanson": [
+    "world",
+    "pop"
+  ],
+  "cambridgeshire indie": [
+    "rock"
+  ],
+  "musica para ninos": [
+    "children's music"
+  ],
+  "weightless": [
+    "new age",
+    "electronica"
+  ],
+  "uplifting trance": [
+    "edm",
+    "electronica"
+  ],
+  "raw black metal": [
+    "metal"
+  ],
+  "italian electronica": [
+    "electronica",
+    "world"
+  ],
+  "modern reggae": [
+    "reggae",
+    "world"
+  ],
+  "neo soul-jazz": [
+    "soul",
+    "jazz"
+  ],
+  "brockton hip hop": [
+    "hip hop"
+  ],
+  "symphonic metal": [
+    "metal",
+    "classical"
+  ],
+  "western mass indie": [
+    "rock"
+  ],
+  "disco house": [
+    "edm",
+    "electronica"
+  ],
+  "swiss rock": [
+    "rock"
+  ],
+  "indian jazz": [
+    "jazz",
+    "world"
+  ],
+  "neo-progressive": [
+    "rock"
+  ],
+  "progressive metal": [
+    "metal",
+    "rock"
+  ],
+  "rap cristiano": [
+    "rap",
+    "gospel"
+  ],
+  "afro soul": [
+    "soul",
+    "world"
+  ],
+  "queercore": [
+    "rock"
+  ],
+  "oth indie": [
+    "rock",
+    "pop",
+    "folk"
+  ],
+  "tanzanian pop": [
+    "pop",
+    "world"
+  ],
+  "dembow": [
+    "reggae",
+    "world"
+  ],
+  "british alternative rock": [
+    "rock"
+  ],
+  "eau claire indie": [
+    "folk",
+    "rock"
+  ],
+  "indy indie": [
+    "rock",
+    "pop"
+  ],
+  "manso indie": [
+    "rock",
+    "pop"
+  ],
+  "music hall": [
+    "comedy",
+    "pop"
+  ],
+  "metal guitar": [
+    "metal"
+  ],
+  "neo classical metal": [
+    "metal",
+    "classical"
+  ],
+  "norman ok indie": [
+    "folk",
+    "pop",
+    "rock"
+  ],
+  "funky tech house": [
+    "edm",
+    "electronica",
+    "funk"
+  ],
+  "visual kei": [
+    "rock",
+    "metal"
+  ],
+  "baltic choir": [
+    "classical",
+    "world"
+  ],
+  "florida hardcore": [
+    "rock"
+  ],
+  "japanese electronic": [
+    "electronica",
+    "world"
+  ],
+  "deep dnb": [
+    "edm",
+    "electronica"
+  ],
+  "german baroque": [
+    "classical"
+  ],
+  "argentine rock": [
+    "rock",
+    "world"
+  ],
+  "scottish fiddle": [
+    "folk",
+    "world"
+  ],
+  "chinese classical performance": [
+    "classical",
+    "world"
+  ],
+  "san marcos tx indie": [
+    "rock",
+    "pop"
+  ],
+  "rochester ny indie": [
+    "rock",
+    "pop"
+  ],
+  "chilean rock": [
+    "rock"
+  ],
+  "ambient synth": [
+    "new age",
+    "electronica"
+  ],
+  "tuvan folk": [
+    "folk",
+    "world"
+  ],
+  "lo-fi chill": [
+    "electronica",
+    "hip hop",
+    "jazz"
+  ],
+  "turkish singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "sovietwave": [
+    "electronica"
+  ],
+  "partyschlager": [
+    "pop"
+  ],
+  "socal pop punk": [
+    "rock",
+    "pop"
+  ],
+  "normal indie": [
+    "rock",
+    "pop"
+  ],
+  "japanese soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "houston indie": [
+    "rock",
+    "pop"
+  ],
+  "jazz flute": [
+    "jazz"
+  ],
+  "german singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "deep tech house": [
+    "edm",
+    "electronica"
+  ],
+  "spanish techno": [
+    "edm",
+    "electronica"
+  ],
+  "canadian psychedelic": [
+    "rock"
+  ],
+  "men's choir": [
+    "classical",
+    "gospel"
+  ],
+  "southampton indie": [
+    "rock",
+    "pop"
+  ],
+  "birmingham indie": [
+    "rock"
+  ],
+  "swedish hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "downtempo deathcore": [
+    "metal"
+  ],
+  "irish punk": [
+    "rock",
+    "folk"
+  ],
+  "trap chileno": [
+    "hip hop",
+    "rap"
+  ],
+  "instrumental lullaby": [
+    "children's music"
+  ],
+  "baiao": [
+    "folk",
+    "world"
+  ],
+  "faroese indie": [
+    "rock",
+    "pop"
+  ],
+  "russian contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "hamilton on indie": [
+    "hip hop",
+    "rap",
+    "soundtrack",
+    "rock",
+    "pop"
+  ],
+  "zen": [
+    "new age",
+    "world"
+  ],
+  "trap dominicano": [
+    "hip hop",
+    "rap"
+  ],
+  "post-black metal": [
+    "metal",
+    "rock"
+  ],
+  "panpipe": [
+    "folk",
+    "new age",
+    "world"
+  ],
+  "classical trumpet": [
+    "classical"
+  ],
+  "russelater": [],
+  "cantopop": [
+    "pop",
+    "world"
+  ],
+  "greek contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "rock cristiano": [
+    "rock",
+    "gospel"
+  ],
+  "musica tlaxcalteca": [
+    "folk",
+    "world"
+  ],
+  "space rock": [
+    "rock"
+  ],
+  "musica popular mineira": [
+    "world",
+    "pop",
+    "folk"
+  ],
+  "indonesian pop": [
+    "pop",
+    "world"
+  ],
+  "samba de roda": [
+    "world",
+    "folk"
+  ],
+  "italian baroque ensemble": [
+    "classical"
+  ],
+  "indonesian singer-songwriter": [
+    "folk",
+    "world"
+  ],
+  "kayokyoku": [
+    "pop",
+    "world"
+  ],
+  "atmospheric dnb": [
+    "edm",
+    "electronica"
+  ],
+  "old school rap francais": [
+    "rap",
+    "hip hop"
+  ],
+  "knoxville indie": [
+    "rock"
+  ],
+  "classic turkish pop": [
+    "pop",
+    "world"
+  ],
+  "canberra indie": [
+    "rock"
+  ],
+  "discofox": [
+    "pop",
+    "funk",
+    "soul",
+    "r&b"
+  ],
+  "nu-metalcore": [
+    "metal",
+    "rock"
+  ],
+  "latin tech house": [
+    "edm",
+    "electronica",
+    "world"
+  ],
+  "spacegrunge": [
+    "rock"
+  ],
+  "sevdah": [
+    "folk",
+    "world"
+  ],
+  "nz hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "classical accordion": [
+    "classical"
+  ],
+  "opera metal": [
+    "opera",
+    "metal"
+  ],
+  "atl drill": [
+    "hip hop",
+    "rap"
+  ],
+  "spanish indie folk": [
+    "folk",
+    "world"
+  ],
+  "kentucky punk": [
+    "rock"
+  ],
+  "zim urban groove": [
+    "world",
+    "r&b",
+    "hip hop",
+    "pop"
+  ],
+  "uk reggae": [
+    "reggae"
+  ],
+  "r&b italiano": [
+    "r&b"
+  ],
+  "progressive breaks": [
+    "edm",
+    "electronica"
+  ],
+  "manitoba country": [
+    "country"
+  ],
+  "garage punk blues": [
+    "blues",
+    "rock"
+  ],
+  "persian electronic": [
+    "electronica",
+    "world"
+  ],
+  "oc rap": [
+    "hip hop",
+    "rap"
+  ],
+  "egyptian pop": [
+    "pop",
+    "world"
+  ],
+  "bajki": [
+    "children's music"
+  ],
+  "boston hardcore": [
+    "rock"
+  ],
+  "jazz tuba": [
+    "jazz"
+  ],
+  "auteur-compositeur-interprete quebecois": [
+    "folk",
+    "pop"
+  ],
+  "acoustic opm": [
+    "pop",
+    "folk",
+    "world"
+  ],
+  "electro trash": [
+    "electronica"
+  ],
+  "musica popular paraense": [
+    "pop",
+    "world"
+  ],
+  "korean dream pop": [
+    "pop",
+    "rock"
+  ],
+  "voetbal": [],
+  "xtra raw": [
+    "hip hop",
+    "rap"
+  ],
+  "kansas indie": [
+    "rock"
+  ],
+  "nederreggae": [
+    "reggae",
+    "world"
+  ],
+  "italian bass": [
+    "edm",
+    "electronica"
+  ],
+  "pinoy hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "classic czech pop": [
+    "pop",
+    "world"
+  ],
+  "movie tunes": [
+    "soundtrack"
+  ],
+  "jazz cubano": [
+    "jazz",
+    "world"
+  ],
+  "big room": [
+    "edm"
+  ],
+  "album rock": [
+    "rock"
+  ],
+  "american folk revival": [
+    "folk"
+  ],
+  "appalachian folk": [
+    "folk",
+    "country"
+  ],
+  "progressive bluegrass": [
+    "country",
+    "folk"
+  ],
+  "asheville indie": [
+    "rock",
+    "folk"
+  ],
+  "brazilian classical": [
+    "classical",
+    "world"
+  ],
+  "instrumental bluegrass": [
+    "country",
+    "folk"
+  ],
+  "british soundtrack": [
+    "soundtrack"
+  ],
+  "contemporary country": [
+    "country"
+  ],
+  "chicago indie": [
+    "rock"
+  ],
+  "worship": [
+    "gospel"
+  ],
+  "permanent wave": [
+    "rock",
+    "pop"
+  ],
+  "pop ambient": [
+    "pop",
+    "electronica"
+  ],
+  "alternative r&b": [
+    "r&b"
+  ],
+  "hard bop": [
+    "jazz"
+  ],
+  "chill abstract hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "classic italian pop": [
+    "pop",
+    "world"
+  ],
+  "grave wave": [
+    "electronica"
+  ],
+  "indietronica": [
+    "electronica",
+    "rock"
+  ],
+  "crust punk": [
+    "rock",
+    "metal"
+  ],
+  "college a cappella": [
+    "pop"
+  ],
+  "blues rock": [
+    "blues",
+    "rock"
+  ],
+  "footwork": [
+    "edm",
+    "electronica"
+  ],
+  "french indie pop": [
+    "pop"
+  ],
+  "icelandic indie": [
+    "rock",
+    "pop"
+  ],
+  "modern old-time": [
+    "folk",
+    "country"
+  ],
+  "german dance": [
+    "edm",
+    "electronica"
+  ],
+  "pop folk": [
+    "pop",
+    "folk"
+  ],
+  "upstate ny rap": [
+    "rap",
+    "hip hop"
+  ],
+  "slowcore": [
+    "rock"
+  ],
+  "bass house": [
+    "edm",
+    "electronica"
+  ],
+  "indie quebecois": [
+    "rock",
+    "pop"
+  ],
+  "electra": [
+    "edm",
+    "electronica"
+  ],
+  "canadian indie rock": [
+    "rock"
+  ],
+  "show tunes": [
+    "soundtrack"
+  ],
+  "devon indie": [
+    "rock"
+  ],
+  "electropop": [
+    "pop",
+    "electronica"
+  ],
+  "nu jazz": [
+    "jazz",
+    "electronica"
+  ],
+  "austindie": [
+    "rock",
+    "pop"
+  ],
+  "talent show": [],
+  "hopebeat": [
+    "pop",
+    "edm",
+    "electronica"
+  ],
+  "lo-fi brasileiro": [
+    "world",
+    "electronica",
+    "hip hop"
+  ],
+  "pop r&b": [
+    "pop",
+    "r&b"
+  ],
+  "leeds indie": [
+    "rock"
+  ],
+  "concert band": [
+    "classical"
+  ],
+  "world fusion": [
+    "world"
+  ],
+  "pop quebecois": [
+    "pop"
+  ],
+  "nyc indie rock": [
+    "rock"
+  ],
+  "west coast trap": [
+    "hip hop",
+    "rap"
+  ],
+  "rome indie": [
+    "rock",
+    "pop"
+  ],
+  "korean classical performance": [
+    "classical",
+    "world"
+  ],
+  "ambient dub": [
+    "electronica",
+    "reggae"
+  ],
+  "mandolin": [
+    "folk",
+    "country",
+    "classical",
+    "world"
+  ],
+  "ambient industrial": [
+    "electronica",
+    "new age"
+  ],
+  "chicano punk": [
+    "rock"
+  ],
+  "chamber psych": [
+    "rock",
+    "classical"
+  ],
+  "indiana hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "sheffield indie": [
+    "rock"
+  ],
+  "puerto rican indie": [
+    "rock",
+    "world"
+  ],
+  "musique ancienne": [
+    "classical"
+  ],
+  "musica cabo-verdiana": [
+    "world",
+    "folk"
+  ],
+  "portland indie": [
+    "rock",
+    "pop"
+  ],
+  "ecuadorian indie": [
+    "world",
+    "rock"
+  ],
+  "nashville indie": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "stomp and flutter": [
+    "folk",
+    "country"
+  ],
+  "american primitive": [
+    "folk",
+    "blues"
+  ],
+  "australian americana": [
+    "country",
+    "folk"
+  ],
+  "supergroup": [
+    "rock"
+  ],
+  "newcastle nsw indie": [
+    "rock",
+    "pop"
+  ],
+  "czsk hip hop": [
+    "hip hop"
+  ],
+  "nova mpb": [
+    "pop",
+    "world"
+  ],
+  "healing": [
+    "new age",
+    "world"
+  ],
+  "hamburg hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "italian tenor": [
+    "classical",
+    "opera"
+  ],
+  "tropical": [
+    "edm",
+    "electronica",
+    "pop",
+    "world"
+  ],
+  "vintage tollywood": [
+    "soundtrack",
+    "world"
+  ],
+  "g funk": [
+    "hip hop",
+    "rap",
+    "funk"
+  ],
+  "atmosphere": [
+    "electronica",
+    "new age"
+  ],
+  "cimbalom": [
+    "folk",
+    "world"
+  ],
+  "turkish classical": [
+    "classical",
+    "world"
+  ],
+  "chamber orchestra": [
+    "classical"
+  ],
+  "funk mtg": [
+    "funk"
+  ],
+  "classical mezzo-soprano": [
+    "classical",
+    "opera"
+  ],
+  "dreamo": [
+    "pop",
+    "rock"
+  ],
+  "christian trap": [
+    "gospel",
+    "hip hop",
+    "rap"
+  ],
+  "bossa nova jazz": [
+    "jazz",
+    "world"
+  ],
+  "latin viral pop": [
+    "pop",
+    "world"
+  ],
+  "samba-rock": [
+    "rock",
+    "world"
+  ],
+  "jazz cover": [
+    "jazz"
+  ],
+  "sudanese pop": [
+    "pop",
+    "world"
+  ],
+  "straight-ahead jazz": [
+    "jazz"
+  ],
+  "canterbury scene": [
+    "rock",
+    "jazz"
+  ],
+  "ethiopian pop": [
+    "pop",
+    "world"
+  ],
+  "austrian indie": [
+    "rock",
+    "pop"
+  ],
+  "gaita colombiana": [
+    "folk",
+    "world"
+  ],
+  "modern bollywood": [
+    "world",
+    "soundtrack",
+    "pop"
+  ],
+  "shiver pop": [
+    "pop",
+    "electronica"
+  ],
+  "sunshine pop": [
+    "pop"
+  ],
+  "madchester": [
+    "rock",
+    "electronica"
+  ],
+  "irish banjo": [
+    "folk",
+    "world"
+  ],
+  "math rock": [
+    "rock"
+  ],
+  "outsider house": [
+    "edm",
+    "electronica"
+  ],
+  "icelandic rock": [
+    "rock",
+    "world"
+  ],
+  "slavic folk metal": [
+    "folk",
+    "metal"
+  ],
+  "deep soul house": [
+    "edm",
+    "soul"
+  ],
+  "rap dominicano": [
+    "rap",
+    "hip hop"
+  ],
+  "uk garage": [
+    "edm",
+    "electronica"
+  ],
+  "shakuhachi": [
+    "world"
+  ],
+  "dayton indie": [
+    "rock",
+    "pop"
+  ],
+  "garage punk": [
+    "rock"
+  ],
+  "barockinterpreten": [
+    "classical"
+  ],
+  "deep uplifting trance": [
+    "edm",
+    "electronica"
+  ],
+  "puerto rican folk": [
+    "folk",
+    "world"
+  ],
+  "slovenian electronic": [
+    "electronica",
+    "world"
+  ],
+  "trap argentino": [
+    "rap",
+    "hip hop"
+  ],
+  "rumba": [
+    "world",
+    "folk"
+  ],
+  "piedmont blues": [
+    "blues"
+  ],
+  "west coast reggae": [
+    "reggae"
+  ],
+  "nz children's music": [
+    "children's music"
+  ],
+  "glam punk": [
+    "rock"
+  ],
+  "classical clarinet": [
+    "classical"
+  ],
+  "old school dancehall": [
+    "reggae",
+    "world"
+  ],
+  "lullaby": [
+    "children's music",
+    "folk",
+    "classical",
+    "world",
+    "new age"
+  ],
+  "english baroque": [
+    "classical"
+  ],
+  "rhythm game": [],
+  "anthem worship": [
+    "gospel"
+  ],
+  "deep german punk": [
+    "rock"
+  ],
+  "partido alto": [
+    "world",
+    "folk"
+  ],
+  "pinoy indie": [
+    "rock",
+    "pop",
+    "folk",
+    "world"
+  ],
+  "pinoy trap": [
+    "hip hop",
+    "rap"
+  ],
+  "destroy techno": [
+    "edm",
+    "electronica"
+  ],
+  "sufi": [
+    "folk",
+    "world"
+  ],
+  "swedish jazz": [
+    "jazz",
+    "world"
+  ],
+  "lithuanian edm": [
+    "edm",
+    "world"
+  ],
+  "magyar alternative": [
+    "rock",
+    "world"
+  ],
+  "jazz trombone": [
+    "jazz"
+  ],
+  "indie electronica": [
+    "electronica"
+  ],
+  "c64": [
+    "electronica"
+  ],
+  "veracruz indie": [
+    "rock",
+    "folk",
+    "world"
+  ],
+  "rare groove": [
+    "funk",
+    "soul",
+    "r&b",
+    "jazz"
+  ],
+  "taiwan singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "coventry indie": [
+    "rock"
+  ],
+  "musica canaria": [
+    "folk",
+    "world"
+  ],
+  "scenecore": [
+    "rock",
+    "metal"
+  ],
+  "grimewave": [
+    "hip hop",
+    "rap",
+    "electronica",
+    "edm"
+  ],
+  "neurofunk": [
+    "edm",
+    "electronica"
+  ],
+  "skweee": [
+    "electronica",
+    "funk",
+    "edm"
+  ],
+  "nordnorsk musikk": [
+    "folk",
+    "world"
+  ],
+  "myanmar indie": [
+    "rock",
+    "world"
+  ],
+  "louisville underground": [
+    "rock",
+    "electronica"
+  ],
+  "indie pop rock": [
+    "pop",
+    "rock"
+  ],
+  "slc indie": [
+    "rock",
+    "pop"
+  ],
+  "motivation": [],
+  "montana indie": [
+    "rock",
+    "pop"
+  ],
+  "kenyan pop": [
+    "pop",
+    "world"
+  ],
+  "halloween": [
+    "soundtrack"
+  ],
+  "latin afrobeat": [
+    "world",
+    "funk",
+    "jazz"
+  ],
+  "hardingfele": [
+    "folk",
+    "world"
+  ],
+  "inuit pop": [
+    "pop",
+    "world"
+  ],
+  "traphall": [
+    "hip hop",
+    "rap"
+  ],
+  "mod revival": [
+    "rock",
+    "pop"
+  ],
+  "classic praise": [
+    "gospel"
+  ],
+  "norwegian choir": [
+    "classical",
+    "world"
+  ],
+  "japanese house": [
+    "pop",
+    "electronica"
+  ],
+  "forro tradicional": [
+    "folk",
+    "world"
+  ],
+  "scottish hush": [
+    "folk",
+    "children's music",
+    "world"
+  ],
+  "christian pop": [
+    "pop",
+    "gospel"
+  ],
+  "botswana hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "r&drill": [
+    "r&b",
+    "rap"
+  ],
+  "son cubano": [
+    "folk",
+    "world"
+  ],
+  "deep soundtrack": [
+    "soundtrack"
+  ],
+  "romanian indie": [
+    "rock",
+    "pop"
+  ],
+  "technical black metal": [
+    "metal"
+  ],
+  "voidgrind": [
+    "metal"
+  ],
+  "boy soprano": [
+    "classical",
+    "opera"
+  ],
+  "german indie": [
+    "rock",
+    "pop"
+  ],
+  "barnmusik": [
+    "children's music"
+  ],
+  "psychedelic punk": [
+    "rock"
+  ],
+  "italian mezzo-soprano": [
+    "classical",
+    "opera"
+  ],
+  "belgian dnb": [
+    "edm",
+    "electronica"
+  ],
+  "hungarian punk": [
+    "rock"
+  ],
+  "cantautor": [
+    "folk",
+    "pop"
+  ],
+  "singaporean electronic": [
+    "electronica",
+    "world"
+  ],
+  "ryukoka": [
+    "pop",
+    "world"
+  ],
+  "cumbia pop": [
+    "pop",
+    "world"
+  ],
+  "irish classical": [
+    "classical",
+    "world"
+  ],
+  "albuquerque indie": [
+    "rock",
+    "pop"
+  ],
+  "faroese rock": [
+    "rock",
+    "world"
+  ],
+  "japanese vocal jazz": [
+    "jazz",
+    "world"
+  ],
+  "amapiano": [
+    "edm",
+    "electronica",
+    "jazz"
+  ],
+  "argentine ambient": [
+    "new age",
+    "electronica",
+    "world"
+  ],
+  "paidika tragoudia": [
+    "children's music"
+  ],
+  "historic piano performance": [
+    "classical"
+  ],
+  "jazzcore": [
+    "jazz",
+    "metal"
+  ],
+  "classic kollywood": [
+    "soundtrack",
+    "world"
+  ],
+  "swedish post-punk": [
+    "rock"
+  ],
+  "atlantic canada hip hop": [
+    "hip hop"
+  ],
+  "reggae cover": [
+    "reggae"
+  ],
+  "lincoln ne indie": [
+    "rock",
+    "pop"
+  ],
+  "welsh folk": [
+    "folk",
+    "world"
+  ],
+  "rif": [
+    "world"
+  ],
+  "pilates": [
+    "new age"
+  ],
+  "experimental psych": [
+    "rock"
+  ],
+  "chinese electronic": [
+    "electronica",
+    "world"
+  ],
+  "boston punk": [
+    "rock"
+  ],
+  "chaotic hardcore": [
+    "rock"
+  ],
+  "oriental classical": [
+    "classical",
+    "world"
+  ],
+  "ukrainian ambient": [
+    "new age",
+    "electronica",
+    "world"
+  ],
+  "greek metal": [
+    "metal",
+    "world"
+  ],
+  "8d": [],
+  "north carolina emo": [
+    "rock"
+  ],
+  "therapy": [],
+  "writing": [],
+  "musica triste brasileira": [
+    "world"
+  ],
+  "braindance": [
+    "electronica"
+  ],
+  "belgian singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "ska revival": [
+    "reggae",
+    "rock",
+    "world"
+  ],
+  "new england experimental": [
+    "classical",
+    "electronica"
+  ],
+  "kizomba cabo-verdiana": [
+    "world"
+  ],
+  "vocaloid": [
+    "pop",
+    "electronica"
+  ],
+  "komedi": [
+    "comedy"
+  ],
+  "austrian orchestra": [
+    "classical"
+  ],
+  "indie hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "bluegrass": [
+    "country",
+    "folk"
+  ],
+  "musica tradicional cubana": [
+    "world",
+    "folk"
+  ],
+  "binaural": [
+    "new age",
+    "electronica"
+  ],
+  "conscious hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "grunge": [
+    "rock"
+  ],
+  "stutter house": [
+    "edm",
+    "electronica"
+  ],
+  "hardwave": [
+    "edm",
+    "electronica"
+  ],
+  "space ambient": [
+    "new age",
+    "electronica"
+  ],
+  "oakland hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "canadian rock": [
+    "rock"
+  ],
+  "danish pop": [
+    "pop",
+    "world"
+  ],
+  "new orleans funk": [
+    "funk",
+    "r&b",
+    "soul"
+  ],
+  "ottawa rap": [
+    "hip hop",
+    "rap"
+  ],
+  "stomp pop": [
+    "pop",
+    "rock"
+  ],
+  "classical tenor": [
+    "classical",
+    "opera"
+  ],
+  "dark hardcore": [
+    "edm",
+    "electronica"
+  ],
+  "canadian electropop": [
+    "electronica",
+    "pop"
+  ],
+  "art punk": [
+    "rock"
+  ],
+  "r&b": [],
+  "dance rock": [
+    "rock",
+    "electronica"
+  ],
+  "retro soul": [
+    "soul",
+    "r&b"
+  ],
+  "meditation": [
+    "new age",
+    "world"
+  ],
+  "electropowerpop": [
+    "electronica",
+    "pop",
+    "rock"
+  ],
+  "otacore": [
+    "pop",
+    "electronica"
+  ],
+  "opera chorus": [
+    "opera",
+    "classical"
+  ],
+  "neo-kraut": [
+    "rock",
+    "electronica"
+  ],
+  "celtic": [
+    "folk",
+    "world"
+  ],
+  "pop emo": [
+    "pop",
+    "rock"
+  ],
+  "icelandic folk": [
+    "folk",
+    "world"
+  ],
+  "american 21st century classical": [
+    "classical"
+  ],
+  "gothic rock": [
+    "rock"
+  ],
+  "minimal melodic techno": [
+    "edm",
+    "electronica"
+  ],
+  "contemporary classical piano": [
+    "classical"
+  ],
+  "classical cello": [
+    "classical"
+  ],
+  "dutch indie": [
+    "rock",
+    "pop"
+  ],
+  "jazz boom bap": [
+    "jazz",
+    "hip hop",
+    "rap"
+  ],
+  "lo-fi cover": [
+    "hip hop",
+    "electronica",
+    "pop"
+  ],
+  "art rock": [
+    "rock"
+  ],
+  "deep acoustic pop": [
+    "folk",
+    "pop"
+  ],
+  "uk experimental electronic": [
+    "electronica"
+  ],
+  "lo-fi house": [
+    "edm",
+    "electronica"
+  ],
+  "lds instrumental": [
+    "gospel"
+  ],
+  "ranchera": [
+    "folk",
+    "world"
+  ],
+  "dark ambient": [
+    "electronica",
+    "new age"
+  ],
+  "rap latina": [
+    "rap",
+    "hip hop"
+  ],
+  "dutch hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "arabic jazz": [
+    "jazz",
+    "world"
+  ],
+  "classic soundtrack": [
+    "classical",
+    "soundtrack"
+  ],
+  "vintage french electronic": [
+    "electronica",
+    "world"
+  ],
+  "modern string quartet": [
+    "classical"
+  ],
+  "string quartet": [
+    "classical"
+  ],
+  "urbano chileno": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "latintronica": [
+    "electronica",
+    "edm",
+    "world"
+  ],
+  "electrofox": [
+    "electronica",
+    "folk"
+  ],
+  "san diego indie": [
+    "rock"
+  ],
+  "study beats": [
+    "hip hop",
+    "electronica"
+  ],
+  "psychedelic folk": [
+    "folk"
+  ],
+  "deathrock": [
+    "rock"
+  ],
+  "shush": [],
+  "tennessee hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "czech electronic": [
+    "electronica",
+    "edm"
+  ],
+  "italian metalcore": [
+    "metal"
+  ],
+  "nursery": [
+    "children's music"
+  ],
+  "trap triste": [
+    "hip hop",
+    "rap"
+  ],
+  "deathgrass": [
+    "country",
+    "metal"
+  ],
+  "tassie indie": [
+    "rock",
+    "pop"
+  ],
+  "rage rap": [
+    "rap",
+    "hip hop"
+  ],
+  "dmv rap": [
+    "hip hop",
+    "rap"
+  ],
+  "downtempo fusion": [
+    "electronica",
+    "jazz",
+    "world"
+  ],
+  "gothic americana": [
+    "folk",
+    "country"
+  ],
+  "japanese r&b": [
+    "r&b",
+    "world"
+  ],
+  "brazilian boogie": [
+    "funk",
+    "soul",
+    "world"
+  ],
+  "power-pop punk": [
+    "pop",
+    "rock"
+  ],
+  "french contemporary classical": [
+    "classical"
+  ],
+  "free jazz": [
+    "jazz"
+  ],
+  "michigan indie": [
+    "rock",
+    "pop"
+  ],
+  "lo-fi emo": [
+    "rock"
+  ],
+  "kawaii future bass": [
+    "edm",
+    "electronica"
+  ],
+  "lute": [
+    "classical",
+    "folk",
+    "world"
+  ],
+  "japanese post-rock": [
+    "rock",
+    "world"
+  ],
+  "university choir": [
+    "classical"
+  ],
+  "classic japanese jazz": [
+    "jazz",
+    "world"
+  ],
+  "belgian edm": [
+    "edm"
+  ],
+  "power metal": [
+    "metal"
+  ],
+  "viking metal": [
+    "metal",
+    "folk"
+  ],
+  "arab groove": [
+    "world",
+    "funk"
+  ],
+  "truck-driving country": [
+    "country"
+  ],
+  "korean indie rock": [
+    "rock",
+    "world"
+  ],
+  "gospel": [],
+  "texas latin rap": [
+    "hip hop",
+    "rap"
+  ],
+  "experimental electronic": [
+    "electronica"
+  ],
+  "japanese electropop": [
+    "pop",
+    "electronica"
+  ],
+  "turkish jazz": [
+    "jazz",
+    "world"
+  ],
+  "palestinian traditional": [
+    "folk",
+    "world"
+  ],
+  "boston metal": [
+    "metal"
+  ],
+  "uk stoner rock": [
+    "rock",
+    "metal"
+  ],
+  "historic orchestral performance": [
+    "classical"
+  ],
+  "latin alternative": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "classical flute": [
+    "classical"
+  ],
+  "cascadia shoegaze": [
+    "rock"
+  ],
+  "art song": [
+    "classical"
+  ],
+  "australian garage punk": [
+    "rock"
+  ],
+  "american romanticism": [
+    "classical"
+  ],
+  "baltimore indie": [
+    "rock",
+    "pop"
+  ],
+  "trap boricua": [
+    "hip hop",
+    "rap"
+  ],
+  "canadian post-hardcore": [
+    "rock"
+  ],
+  "puirt-a-beul": [
+    "folk",
+    "world"
+  ],
+  "jumpstyle": [
+    "edm",
+    "electronica"
+  ],
+  "santur": [
+    "classical",
+    "world"
+  ],
+  "transpop": [
+    "pop"
+  ],
+  "danish classical": [
+    "classical"
+  ],
+  "cinematic post-rock": [
+    "rock",
+    "soundtrack"
+  ],
+  "australian classical": [
+    "classical"
+  ],
+  "chinese jazz": [
+    "jazz",
+    "world"
+  ],
+  "belgian rock": [
+    "rock"
+  ],
+  "traditional english folk": [
+    "folk"
+  ],
+  "haitian traditional": [
+    "world",
+    "folk"
+  ],
+  "country gospel": [
+    "country",
+    "gospel"
+  ],
+  "canadian experimental": [
+    "electronica",
+    "classical"
+  ],
+  "chill lounge": [
+    "electronica",
+    "new age",
+    "jazz"
+  ],
+  "psybass": [
+    "edm",
+    "electronica"
+  ],
+  "japanese contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "portuguese electronic": [
+    "electronica",
+    "world"
+  ],
+  "stockholm indie": [
+    "rock",
+    "pop"
+  ],
+  "rock independant francais": [
+    "rock"
+  ],
+  "japanese folk": [
+    "folk",
+    "world"
+  ],
+  "indie veneto": [
+    "rock",
+    "pop"
+  ],
+  "greek downtempo": [
+    "electronica",
+    "world"
+  ],
+  "moroccan pop": [
+    "pop",
+    "world"
+  ],
+  "anime latino": [
+    "soundtrack",
+    "world"
+  ],
+  "danish modern jazz": [
+    "jazz",
+    "world"
+  ],
+  "dark post-punk": [
+    "rock"
+  ],
+  "new england shoegaze": [
+    "rock"
+  ],
+  "anadolu rock": [
+    "rock",
+    "folk",
+    "world"
+  ],
+  "funk 150 bpm": [
+    "funk"
+  ],
+  "ukrainian electronic": [
+    "electronica",
+    "world"
+  ],
+  "russian dance": [
+    "folk",
+    "world"
+  ],
+  "melodic metal": [
+    "metal"
+  ],
+  "british industrial": [
+    "electronica",
+    "rock"
+  ],
+  "atmospheric black metal": [
+    "metal"
+  ],
+  "virgin islands reggae": [
+    "reggae"
+  ],
+  "jewish hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "mexican son": [
+    "folk",
+    "world"
+  ],
+  "greek indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "turkish trap": [
+    "hip hop",
+    "rap"
+  ],
+  "guadalajara indie": [
+    "rock",
+    "pop"
+  ],
+  "rock of gibraltar": [
+    "rock"
+  ],
+  "dronescape": [
+    "new age",
+    "electronica"
+  ],
+  "gaian doom": [
+    "metal"
+  ],
+  "drill and bass": [
+    "edm",
+    "electronica"
+  ],
+  "drill beats": [
+    "hip hop",
+    "rap"
+  ],
+  "latin worship": [
+    "gospel",
+    "world"
+  ],
+  "czech contemporary classical": [
+    "classical"
+  ],
+  "wrock": [
+    "rock"
+  ],
+  "jackin' house": [
+    "edm",
+    "electronica"
+  ],
+  "drill francais": [
+    "hip hop",
+    "rap"
+  ],
+  "malagasy folk": [
+    "folk",
+    "world"
+  ],
+  "death industrial": [
+    "electronica"
+  ],
+  "korean indie folk": [
+    "folk",
+    "world"
+  ],
+  "irish experimental": [
+    "folk",
+    "world"
+  ],
+  "old school uk hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "bongo flava": [
+    "hip hop",
+    "pop",
+    "r&b",
+    "reggae",
+    "world"
+  ],
+  "city pop": [
+    "pop",
+    "jazz",
+    "funk",
+    "r&b",
+    "rock"
+  ],
+  "polish ambient": [
+    "new age",
+    "electronica"
+  ],
+  "deep latin jazz": [
+    "jazz",
+    "world"
+  ],
+  "igbo traditional": [
+    "folk",
+    "world"
+  ],
+  "louisiana metal": [
+    "metal"
+  ],
+  "instrumental djent": [
+    "metal"
+  ],
+  "derry indie": [
+    "rock",
+    "pop"
+  ],
+  "modern uplift": [
+    "gospel",
+    "pop"
+  ],
+  "neurostep": [
+    "edm",
+    "electronica"
+  ],
+  "fantasy": [
+    "classical",
+    "new age",
+    "soundtrack"
+  ],
+  "west virginia indie": [
+    "rock",
+    "folk"
+  ],
+  "modern jangle pop": [
+    "pop",
+    "rock"
+  ],
+  "jordanian pop": [
+    "pop",
+    "world"
+  ],
+  "scottish hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "melodic death metal": [
+    "metal"
+  ],
+  "danish pop rock": [
+    "pop",
+    "rock"
+  ],
+  "pakistani folk": [
+    "folk",
+    "world"
+  ],
+  "ukrainian edm": [
+    "edm",
+    "world"
+  ],
+  "taiwan post-rock": [
+    "rock"
+  ],
+  "cuban alternative": [
+    "world",
+    "rock"
+  ],
+  "drone ambient": [
+    "new age",
+    "electronica"
+  ],
+  "italian post-punk": [
+    "rock"
+  ],
+  "jazz guitar trio": [
+    "jazz"
+  ],
+  "swedish post-hardcore": [
+    "rock"
+  ],
+  "classical organ": [
+    "classical"
+  ],
+  "concurso de talentos argentino": [],
+  "dc hardcore": [
+    "rock"
+  ],
+  "canadian hardcore": [
+    "rock"
+  ],
+  "russian post-rock": [
+    "rock"
+  ],
+  "nwobhm": [
+    "metal",
+    "rock"
+  ],
+  "french tech house": [
+    "edm",
+    "electronica"
+  ],
+  "igbo pop": [
+    "pop",
+    "world"
+  ],
+  "igbo rap": [
+    "hip hop",
+    "rap"
+  ],
+  "italian occult psychedelia": [
+    "rock"
+  ],
+  "polish modern jazz": [
+    "jazz",
+    "world"
+  ],
+  "flamenco fusion": [
+    "folk",
+    "world"
+  ],
+  "swiss house": [
+    "edm",
+    "electronica"
+  ],
+  "deep psytrance": [
+    "edm",
+    "electronica"
+  ],
+  "rap marseille": [
+    "rap",
+    "hip hop"
+  ],
+  "mountain dulcimer": [
+    "folk"
+  ],
+  "viking black metal": [
+    "metal"
+  ],
+  "electronic djent": [
+    "electronica",
+    "metal"
+  ],
+  "geinin song": [
+    "comedy"
+  ],
+  "italian lounge": [
+    "world",
+    "electronica",
+    "jazz"
+  ],
+  "frenchcore": [
+    "edm",
+    "electronica"
+  ],
+  "rap femenino mexicano": [
+    "rap",
+    "hip hop"
+  ],
+  "powwow": [
+    "world",
+    "folk"
+  ],
+  "brutal prog": [
+    "rock"
+  ],
+  "greek swing": [
+    "jazz",
+    "world"
+  ],
+  "brazilian experimental": [
+    "world"
+  ],
+  "white noise": [
+    "new age",
+    "electronica"
+  ],
+  "freak folk": [
+    "folk"
+  ],
+  "vancouver indie": [
+    "rock",
+    "pop"
+  ],
+  "rajasthani folk": [
+    "folk",
+    "world"
+  ],
+  "country rock": [
+    "country",
+    "rock"
+  ],
+  "broadway": [
+    "soundtrack"
+  ],
+  "uk dance": [
+    "edm",
+    "electronica"
+  ],
+  "new jack swing": [
+    "r&b",
+    "hip hop"
+  ],
+  "australian indie folk": [
+    "folk"
+  ],
+  "classic oklahoma country": [
+    "country"
+  ],
+  "indie folk": [
+    "folk"
+  ],
+  "jam band": [
+    "rock",
+    "folk",
+    "blues",
+    "jazz",
+    "funk",
+    "country"
+  ],
+  "crank wave": [
+    "hip hop",
+    "electronica"
+  ],
+  "old school hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "rap rock": [
+    "rap",
+    "rock"
+  ],
+  "modern country rock": [
+    "country",
+    "rock"
+  ],
+  "chamber pop": [
+    "classical",
+    "pop"
+  ],
+  "screamo": [
+    "rock"
+  ],
+  "folk-pop": [
+    "folk",
+    "pop"
+  ],
+  "chicago blues": [
+    "blues"
+  ],
+  "italian pop": [
+    "pop",
+    "world"
+  ],
+  "seattle indie": [
+    "rock"
+  ],
+  "soul jazz": [
+    "jazz",
+    "soul",
+    "r&b",
+    "gospel",
+    "funk",
+    "blues"
+  ],
+  "swedish indie rock": [
+    "rock"
+  ],
+  "nordic folk": [
+    "folk",
+    "world"
+  ],
+  "sky room": [
+    "electronica",
+    "new age"
+  ],
+  "modern chamber music": [
+    "classical"
+  ],
+  "hip house": [
+    "hip hop",
+    "edm"
+  ],
+  "icelandic pop": [
+    "pop",
+    "world"
+  ],
+  "danish electronic": [
+    "electronica"
+  ],
+  "danish electropop": [
+    "electronica",
+    "pop"
+  ],
+  "oceania soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "alternative hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "instrumental rock": [
+    "rock"
+  ],
+  "sludge metal": [
+    "metal",
+    "rock"
+  ],
+  "danish singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "contemporary jazz": [
+    "jazz"
+  ],
+  "funk": [],
+  "south african rock": [
+    "rock",
+    "world"
+  ],
+  "vapor pop": [
+    "pop",
+    "electronica"
+  ],
+  "chill dream pop": [
+    "pop",
+    "electronica"
+  ],
+  "canadian americana": [
+    "country",
+    "folk"
+  ],
+  "indonesian jazz": [
+    "jazz",
+    "world"
+  ],
+  "modern blues": [
+    "blues"
+  ],
+  "soul": [],
+  "rhythm rock": [
+    "rock"
+  ],
+  "philly indie": [
+    "rock"
+  ],
+  "swedish electronic": [
+    "electronica"
+  ],
+  "jazz drums": [
+    "jazz"
+  ],
+  "cologne electronic": [
+    "electronica",
+    "edm"
+  ],
+  "dub techno": [
+    "edm",
+    "electronica",
+    "reggae"
+  ],
+  "rock chapin": [
+    "rock",
+    "world"
+  ],
+  "uk post-punk revival": [
+    "rock"
+  ],
+  "norwegian contemporary jazz": [
+    "jazz"
+  ],
+  "tropical alternativo": [
+    "world",
+    "pop",
+    "rock"
+  ],
+  "traprun": [
+    "edm",
+    "electronica",
+    "hip hop",
+    "rap"
+  ],
+  "ok indie": [
+    "rock",
+    "pop"
+  ],
+  "rawstyle": [
+    "edm",
+    "electronica"
+  ],
+  "j-pop": [
+    "pop"
+  ],
+  "ambient worship": [
+    "gospel",
+    "new age",
+    "electronica"
+  ],
+  "north carolina indie": [
+    "rock",
+    "pop"
+  ],
+  "belgian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "synthwave": [
+    "electronica",
+    "edm"
+  ],
+  "middle earth": [
+    "soundtrack",
+    "classical",
+    "world",
+    "folk"
+  ],
+  "bergen indie": [
+    "rock",
+    "pop"
+  ],
+  "boston electronic": [
+    "edm",
+    "electronica"
+  ],
+  "pub rock": [
+    "rock"
+  ],
+  "canadian country": [
+    "country"
+  ],
+  "kingston on indie": [
+    "reggae",
+    "rock"
+  ],
+  "new york drill": [
+    "hip hop",
+    "rap"
+  ],
+  "rock en espanol": [
+    "rock",
+    "world"
+  ],
+  "tejano": [
+    "folk",
+    "world",
+    "country"
+  ],
+  "traditional reggae": [
+    "reggae"
+  ],
+  "baroque cello": [
+    "classical"
+  ],
+  "spytrack": [
+    "soundtrack"
+  ],
+  "bass trip": [
+    "edm",
+    "electronica"
+  ],
+  "opera": [],
+  "nu-cumbia": [
+    "world",
+    "electronica",
+    "edm"
+  ],
+  "swamp rock": [
+    "rock",
+    "blues",
+    "country",
+    "folk"
+  ],
+  "smooth saxophone": [
+    "jazz",
+    "pop",
+    "soul",
+    "r&b"
+  ],
+  "classic country pop": [
+    "country",
+    "pop"
+  ],
+  "k-rap": [
+    "rap",
+    "hip hop"
+  ],
+  "afrobeat": [
+    "world",
+    "funk",
+    "jazz",
+    "soul"
+  ],
+  "latin funk": [
+    "funk",
+    "world"
+  ],
+  "dallas indie": [
+    "rock",
+    "pop"
+  ],
+  "early american folk": [
+    "folk"
+  ],
+  "virginia metal": [
+    "metal"
+  ],
+  "emo": [
+    "rock",
+    "pop"
+  ],
+  "romantico": [
+    "pop",
+    "world"
+  ],
+  "electronica chilena": [
+    "electronica"
+  ],
+  "neoperreo": [
+    "edm",
+    "electronica",
+    "hip hop",
+    "rap",
+    "reggae"
+  ],
+  "okinawan pop": [
+    "pop",
+    "world"
+  ],
+  "ryukyu ongaku": [
+    "folk",
+    "world"
+  ],
+  "alte": [
+    "r&b",
+    "hip hop",
+    "soul",
+    "pop",
+    "world",
+    "electronica"
+  ],
+  "danish jazz": [
+    "jazz",
+    "world"
+  ],
+  "hip hop quebecois": [
+    "hip hop",
+    "rap"
+  ],
+  "kiwi rock": [
+    "rock",
+    "world"
+  ],
+  "gothic metal": [
+    "metal",
+    "rock"
+  ],
+  "instrumental math rock": [
+    "rock"
+  ],
+  "modern power pop": [
+    "pop",
+    "rock"
+  ],
+  "japanese dub": [
+    "reggae",
+    "world"
+  ],
+  "dansband": [
+    "pop",
+    "country"
+  ],
+  "duluth indie": [
+    "folk",
+    "rock"
+  ],
+  "aesthetic rap": [
+    "rap",
+    "hip hop"
+  ],
+  "folk metal": [
+    "folk",
+    "metal"
+  ],
+  "industrial hip hop": [
+    "hip hop",
+    "electronica"
+  ],
+  "popwave": [
+    "pop",
+    "electronica"
+  ],
+  "pittsburgh rap": [
+    "hip hop",
+    "rap"
+  ],
+  "kentucky roots": [
+    "country",
+    "folk"
+  ],
+  "gospel soul": [
+    "gospel",
+    "soul"
+  ],
+  "progressive jazz fusion": [
+    "jazz",
+    "rock"
+  ],
+  "pirate": [
+    "folk",
+    "world"
+  ],
+  "violao": [
+    "folk",
+    "world",
+    "classical"
+  ],
+  "connecticut hardcore": [
+    "rock"
+  ],
+  "flamenco guitar": [
+    "folk",
+    "world"
+  ],
+  "glitch beats": [
+    "edm",
+    "electronica"
+  ],
+  "subliminal product": [],
+  "flint hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "chinese classical": [
+    "classical",
+    "world"
+  ],
+  "hungarian contemporary classical": [
+    "classical"
+  ],
+  "tuareg guitar": [
+    "blues",
+    "world"
+  ],
+  "arkansas country": [
+    "country"
+  ],
+  "argentine hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "vintage chinese pop": [
+    "pop",
+    "world"
+  ],
+  "british experimental": [
+    "electronica",
+    "rock"
+  ],
+  "lo-fi product": [
+    "electronica",
+    "hip hop",
+    "jazz"
+  ],
+  "chiptune": [
+    "electronica",
+    "edm"
+  ],
+  "german electronica": [
+    "electronica"
+  ],
+  "shibuya-kei": [
+    "pop",
+    "electronica",
+    "jazz",
+    "world"
+  ],
+  "franco-flemish school": [
+    "classical"
+  ],
+  "russian electronic": [
+    "electronica",
+    "world"
+  ],
+  "rap boricua": [
+    "hip hop",
+    "rap"
+  ],
+  "dc indie": [
+    "rock"
+  ],
+  "viola": [
+    "classical"
+  ],
+  "min'yo": [
+    "folk",
+    "world"
+  ],
+  "modern ska punk": [
+    "reggae",
+    "rock"
+  ],
+  "talentschau": [],
+  "dfw rap": [
+    "hip hop",
+    "rap"
+  ],
+  "vintage hawaiian": [
+    "world",
+    "folk"
+  ],
+  "deep funk": [
+    "funk",
+    "soul"
+  ],
+  "nightrun": [
+    "electronica"
+  ],
+  "oud": [
+    "world"
+  ],
+  "arabesk": [
+    "world",
+    "pop",
+    "folk"
+  ],
+  "azeri traditional": [
+    "folk",
+    "world"
+  ],
+  "swiss indie": [
+    "rock",
+    "pop"
+  ],
+  "polish jazz": [
+    "jazz",
+    "world"
+  ],
+  "lebanese indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "metallic hardcore": [
+    "metal"
+  ],
+  "dutch tech house": [
+    "edm",
+    "electronica"
+  ],
+  "punk cover": [
+    "rock"
+  ],
+  "german boom bap": [
+    "hip hop",
+    "rap"
+  ],
+  "barbershop": [
+    "folk",
+    "pop"
+  ],
+  "saxophone trio": [
+    "jazz",
+    "classical"
+  ],
+  "zydeco": [
+    "blues",
+    "folk",
+    "world",
+    "r&b"
+  ],
+  "voidgaze": [
+    "rock"
+  ],
+  "miami bass": [
+    "hip hop",
+    "rap"
+  ],
+  "thai rock": [
+    "rock",
+    "world"
+  ],
+  "japanese teen pop": [
+    "pop"
+  ],
+  "dutch experimental electronic": [
+    "electronica"
+  ],
+  "ethereal wave": [
+    "electronica",
+    "rock"
+  ],
+  "yorkshire folk": [
+    "folk"
+  ],
+  "swedish rockabilly": [
+    "rock",
+    "country"
+  ],
+  "malaysian pop": [
+    "pop",
+    "world"
+  ],
+  "tribal ambient": [
+    "new age",
+    "electronica",
+    "world"
+  ],
+  "deep minimal techno": [
+    "edm",
+    "electronica"
+  ],
+  "south african electronic": [
+    "electronica",
+    "edm",
+    "world"
+  ],
+  "bronx drill": [
+    "hip hop",
+    "rap"
+  ],
+  "australian country": [
+    "country"
+  ],
+  "japanese vgm": [
+    "soundtrack",
+    "electronica"
+  ],
+  "minneapolis punk": [
+    "rock"
+  ],
+  "deep indie singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "cruise": [
+    "country",
+    "pop"
+  ],
+  "estonian hip hop": [
+    "hip hop"
+  ],
+  "dark disco": [
+    "edm",
+    "electronica"
+  ],
+  "classic danish rock": [
+    "rock"
+  ],
+  "chinese minyao": [
+    "folk",
+    "world"
+  ],
+  "german indie folk": [
+    "folk"
+  ],
+  "theremin": [
+    "electronica",
+    "soundtrack"
+  ],
+  "danish choir": [
+    "classical",
+    "world"
+  ],
+  "tamil pop": [
+    "pop",
+    "world"
+  ],
+  "classical drill": [
+    "classical",
+    "hip hop",
+    "rap"
+  ],
+  "german alternative rap": [
+    "hip hop",
+    "rap"
+  ],
+  "nice indie": [
+    "pop",
+    "rock"
+  ],
+  "honky-tonk piano": [
+    "country",
+    "blues"
+  ],
+  "albanian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "rasin": [
+    "world",
+    "rock",
+    "reggae"
+  ],
+  "jawaiian": [
+    "reggae",
+    "world"
+  ],
+  "malay rap": [
+    "rap",
+    "hip hop"
+  ],
+  "post-screamo": [
+    "rock"
+  ],
+  "women's choir": [
+    "classical",
+    "gospel",
+    "world"
+  ],
+  "bhutanese pop": [
+    "pop",
+    "world"
+  ],
+  "indiana indie": [
+    "rock"
+  ],
+  "australian underground hip hop": [
+    "hip hop"
+  ],
+  "spanish experimental": [
+    "world"
+  ],
+  "chakra": [
+    "new age",
+    "world"
+  ],
+  "polish pop": [
+    "pop",
+    "world"
+  ],
+  "california hardcore": [
+    "rock"
+  ],
+  "bhangra": [
+    "folk",
+    "world"
+  ],
+  "russian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "austrian jazz": [
+    "jazz",
+    "world"
+  ],
+  "deep hardcore punk": [
+    "rock"
+  ],
+  "swiss alternative rock": [
+    "rock",
+    "world"
+  ],
+  "brazilian indie": [
+    "world",
+    "rock"
+  ],
+  "a cappella": [
+    "classical",
+    "gospel",
+    "pop",
+    "r&b",
+    "jazz",
+    "soul",
+    "folk",
+    "world",
+    "children's music"
+  ],
+  "progressive electro house": [
+    "edm",
+    "electronica"
+  ],
+  "chanson": [
+    "pop",
+    "folk",
+    "world"
+  ],
+  "afrobeats": [
+    "pop",
+    "world"
+  ],
+  "hip hop": [],
+  "southern hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "industrial metal": [
+    "metal",
+    "electronica"
+  ],
+  "post-grunge": [
+    "rock"
+  ],
+  "future bass": [
+    "edm",
+    "electronica"
+  ],
+  "vapor twitch": [
+    "edm",
+    "electronica"
+  ],
+  "children's choir": [
+    "children's music"
+  ],
+  "ccm": [
+    "gospel"
+  ],
+  "funky breaks": [
+    "funk",
+    "electronica",
+    "edm"
+  ],
+  "detroit rock": [
+    "rock"
+  ],
+  "harlem renaissance": [
+    "blues",
+    "jazz"
+  ],
+  "grime": [
+    "hip hop",
+    "rap",
+    "electronica"
+  ],
+  "jazz quartet": [
+    "jazz"
+  ],
+  "background music": [
+    "new age",
+    "electronica",
+    "classical",
+    "soundtrack"
+  ],
+  "noise pop": [
+    "pop",
+    "rock"
+  ],
+  "easycore": [
+    "rock",
+    "metal"
+  ],
+  "shimmer pop": [
+    "pop"
+  ],
+  "neo soul": [
+    "soul",
+    "r&b"
+  ],
+  "classic psychedelic rock": [
+    "rock"
+  ],
+  "experimental rock": [
+    "rock"
+  ],
+  "early synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "baltimore hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "doo-wop": [
+    "r&b",
+    "pop",
+    "soul"
+  ],
+  "dreamgaze": [
+    "rock",
+    "pop"
+  ],
+  "icelandic electronic": [
+    "electronica"
+  ],
+  "latin pop": [
+    "pop",
+    "world"
+  ],
+  "trip hop": [
+    "electronica",
+    "hip hop"
+  ],
+  "zouk riddim": [
+    "world",
+    "reggae"
+  ],
+  "xenharmonic": [
+    "electronica",
+    "classical",
+    "new age",
+    "world"
+  ],
+  "jazz rap": [
+    "jazz",
+    "rap",
+    "hip hop"
+  ],
+  "post-punk": [
+    "rock"
+  ],
+  "alternative country": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "australian singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "brisbane hip hop": [
+    "hip hop"
+  ],
+  "filter house": [
+    "edm",
+    "electronica"
+  ],
+  "romanian pop": [
+    "pop"
+  ],
+  "riddim": [
+    "reggae",
+    "edm",
+    "electronica"
+  ],
+  "nz pop": [
+    "pop"
+  ],
+  "j-ambient": [
+    "new age",
+    "electronica"
+  ],
+  "british post-rock": [
+    "rock"
+  ],
+  "progressive uplifting trance": [
+    "edm",
+    "electronica"
+  ],
+  "free improvisation": [
+    "jazz",
+    "classical"
+  ],
+  "rockabilly": [
+    "rock",
+    "country"
+  ],
+  "welsh rock": [
+    "rock"
+  ],
+  "nu age": [
+    "new age"
+  ],
+  "japanese classical performance": [
+    "classical",
+    "world"
+  ],
+  "phoenix indie": [
+    "rock",
+    "pop"
+  ],
+  "ambient pop": [
+    "pop",
+    "electronica"
+  ],
+  "spectra": [
+    "electronica"
+  ],
+  "japanese pop punk": [
+    "pop",
+    "rock"
+  ],
+  "neoclassical darkwave": [
+    "classical",
+    "electronica"
+  ],
+  "puerto rican pop": [
+    "pop",
+    "world"
+  ],
+  "historically informed performance": [
+    "classical"
+  ],
+  "armenian hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "guatemalan pop": [
+    "pop",
+    "world"
+  ],
+  "nova musica paulista": [
+    "world",
+    "pop"
+  ],
+  "norwegian jazz": [
+    "jazz"
+  ],
+  "irish singer-songwriter": [
+    "folk",
+    "world"
+  ],
+  "denton tx indie": [
+    "rock"
+  ],
+  "swing revival": [
+    "jazz"
+  ],
+  "belly dance": [
+    "world",
+    "folk"
+  ],
+  "canadian soundtrack": [
+    "soundtrack"
+  ],
+  "one-person band": [
+    "folk",
+    "rock",
+    "country",
+    "blues",
+    "pop"
+  ],
+  "japanese alternative rock": [
+    "rock",
+    "world"
+  ],
+  "elephant 6": [
+    "pop",
+    "rock"
+  ],
+  "houston rap": [
+    "rap",
+    "hip hop"
+  ],
+  "nyckelharpa": [
+    "folk",
+    "world"
+  ],
+  "uk noise rock": [
+    "rock"
+  ],
+  "deep ccm": [
+    "gospel"
+  ],
+  "psychedelic hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "trancecore": [
+    "metal",
+    "edm"
+  ],
+  "vocal harmony group": [
+    "pop",
+    "r&b",
+    "soul",
+    "gospel",
+    "folk"
+  ],
+  "field recording ambient": [
+    "new age",
+    "electronica"
+  ],
+  "springfield mo indie": [
+    "rock",
+    "pop"
+  ],
+  "gruperas inmortales": [
+    "world",
+    "folk"
+  ],
+  "cloud rap": [
+    "hip hop",
+    "rap"
+  ],
+  "industrial": [
+    "electronica",
+    "rock",
+    "metal"
+  ],
+  "alternative roots rock": [
+    "rock",
+    "folk"
+  ],
+  "german indie pop": [
+    "pop"
+  ],
+  "jamtronica": [
+    "edm",
+    "electronica",
+    "rock"
+  ],
+  "spanish jazz": [
+    "jazz",
+    "world"
+  ],
+  "coverchill": [
+    "pop",
+    "electronica"
+  ],
+  "adelaide indie": [
+    "rock",
+    "pop"
+  ],
+  "australian indie rock": [
+    "rock"
+  ],
+  "swedish idol pop": [
+    "pop"
+  ],
+  "czech classical": [
+    "classical"
+  ],
+  "classical soprano": [
+    "classical"
+  ],
+  "bounce": [
+    "hip hop",
+    "rap"
+  ],
+  "belgian electronic": [
+    "electronica",
+    "edm"
+  ],
+  "albany ny indie": [
+    "rock",
+    "pop"
+  ],
+  "funktronica": [
+    "funk",
+    "electronica"
+  ],
+  "lds youth": [
+    "gospel"
+  ],
+  "latin arena pop": [
+    "pop",
+    "world"
+  ],
+  "melodic drill": [
+    "rap",
+    "hip hop"
+  ],
+  "classic dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "cumbia": [
+    "folk",
+    "world"
+  ],
+  "surf music": [
+    "rock"
+  ],
+  "australian post-hardcore": [
+    "rock"
+  ],
+  "acid techno": [
+    "edm",
+    "electronica"
+  ],
+  "psychill": [
+    "electronica",
+    "new age"
+  ],
+  "psydub": [
+    "reggae",
+    "electronica"
+  ],
+  "neotango": [
+    "world",
+    "electronica"
+  ],
+  "traditional soul": [
+    "soul"
+  ],
+  "pop flamenco": [
+    "pop",
+    "world"
+  ],
+  "witch house": [
+    "electronica",
+    "edm"
+  ],
+  "rap chileno": [
+    "rap",
+    "hip hop"
+  ],
+  "brit funk": [
+    "funk",
+    "soul",
+    "jazz"
+  ],
+  "bubblegum bass": [
+    "pop",
+    "electronica",
+    "edm"
+  ],
+  "jazz organ": [
+    "jazz"
+  ],
+  "deep vocal house": [
+    "edm",
+    "electronica"
+  ],
+  "icelandic post-punk": [
+    "rock"
+  ],
+  "soca": [
+    "world"
+  ],
+  "vincy soca": [
+    "world"
+  ],
+  "dub": [
+    "reggae",
+    "electronica",
+    "world"
+  ],
+  "french psychedelic": [
+    "rock"
+  ],
+  "french shoegaze": [
+    "rock"
+  ],
+  "chinese electropop": [
+    "pop",
+    "electronica",
+    "world"
+  ],
+  "russian pop": [
+    "pop",
+    "world"
+  ],
+  "mambo chileno": [
+    "world"
+  ],
+  "melodic hardcore": [
+    "rock"
+  ],
+  "glass": [
+    "classical"
+  ],
+  "musica etnica": [
+    "world"
+  ],
+  "rap feminino nacional": [
+    "rap",
+    "hip hop"
+  ],
+  "early us punk": [
+    "rock"
+  ],
+  "praise": [
+    "gospel"
+  ],
+  "outsider": [
+    "rock",
+    "folk",
+    "pop"
+  ],
+  "second line": [
+    "jazz",
+    "world"
+  ],
+  "dinner jazz": [
+    "jazz"
+  ],
+  "afro-cuban percussion": [
+    "jazz",
+    "world"
+  ],
+  "circuit": [
+    "edm",
+    "electronica"
+  ],
+  "bay area hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "audiophile vocal": [
+    "pop",
+    "jazz",
+    "classical",
+    "soul",
+    "r&b"
+  ],
+  "italian library music": [
+    "soundtrack",
+    "world"
+  ],
+  "north alabama indie": [
+    "rock",
+    "pop"
+  ],
+  "german rock": [
+    "rock"
+  ],
+  "danish techno": [
+    "edm",
+    "electronica"
+  ],
+  "crack rock steady": [
+    "reggae",
+    "rock"
+  ],
+  "atmospheric post-rock": [
+    "rock",
+    "new age"
+  ],
+  "mashup": [
+    "pop",
+    "edm",
+    "electronica",
+    "hip hop",
+    "rap",
+    "r&b",
+    "rock"
+  ],
+  "psytech": [
+    "edm",
+    "electronica"
+  ],
+  "ukrainian jazz": [
+    "jazz",
+    "world"
+  ],
+  "north dakota indie": [
+    "rock"
+  ],
+  "swedish pop rap": [
+    "pop",
+    "rap"
+  ],
+  "rap belge": [
+    "rap",
+    "hip hop"
+  ],
+  "swiss country": [
+    "country",
+    "world"
+  ],
+  "swedish prog": [
+    "rock"
+  ],
+  "northamptonshire indie": [
+    "rock"
+  ],
+  "ambient lo-fi": [
+    "electronica",
+    "new age"
+  ],
+  "dreampunk": [
+    "electronica"
+  ],
+  "drain": [
+    "rock"
+  ],
+  "singaporean singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "dakke dak": [],
+  "avant-garde metal": [
+    "metal"
+  ],
+  "historical keyboard": [
+    "classical"
+  ],
+  "bosstown sound": [
+    "rock"
+  ],
+  "detroit techno": [
+    "edm",
+    "electronica"
+  ],
+  "harp": [
+    "classical",
+    "folk",
+    "new age",
+    "world"
+  ],
+  "ambient country": [
+    "country",
+    "new age"
+  ],
+  "tempe indie": [
+    "rock"
+  ],
+  "musica indigena latinoamericana": [
+    "world",
+    "folk"
+  ],
+  "vbs": [
+    "children's music",
+    "gospel"
+  ],
+  "christian punk": [
+    "rock"
+  ],
+  "alberta hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "spanish psychedelic rock": [
+    "rock"
+  ],
+  "swedish stoner rock": [
+    "rock",
+    "metal"
+  ],
+  "lancaster pa indie": [
+    "rock",
+    "pop"
+  ],
+  "iowa indie": [
+    "rock"
+  ],
+  "memphis blues": [
+    "blues"
+  ],
+  "experimental club": [
+    "edm",
+    "electronica"
+  ],
+  "south dakota indie": [
+    "rock"
+  ],
+  "chilena": [
+    "folk",
+    "world"
+  ],
+  "italian indie pop": [
+    "pop"
+  ],
+  "deep comedy": [
+    "comedy"
+  ],
+  "highlife": [
+    "world"
+  ],
+  "ritmo kombina": [
+    "world"
+  ],
+  "ai": [
+    "edm",
+    "electronica"
+  ],
+  "marching band": [
+    "classical"
+  ],
+  "skansk musik": [
+    "folk",
+    "world"
+  ],
+  "kosovan pop": [
+    "pop",
+    "world"
+  ],
+  "native american metal": [
+    "metal",
+    "world"
+  ],
+  "dub poetry": [
+    "reggae",
+    "world"
+  ],
+  "choro": [
+    "world"
+  ],
+  "tipico": [
+    "world",
+    "folk"
+  ],
+  "electroacoustic composition": [
+    "classical",
+    "electronica"
+  ],
+  "handbells": [
+    "classical",
+    "gospel"
+  ],
+  "edinburgh indie": [
+    "rock",
+    "pop"
+  ],
+  "afrofuturismo brasileiro": [
+    "world",
+    "electronica",
+    "funk",
+    "jazz",
+    "soul"
+  ],
+  "deep big room": [
+    "edm",
+    "electronica"
+  ],
+  "israeli rock": [
+    "rock",
+    "world"
+  ],
+  "italian techno": [
+    "edm",
+    "electronica"
+  ],
+  "idol rock": [
+    "pop",
+    "rock"
+  ],
+  "irish dance": [
+    "folk",
+    "world"
+  ],
+  "dark plugg": [
+    "hip hop",
+    "rap"
+  ],
+  "tar": [
+    "classical",
+    "folk",
+    "world"
+  ],
+  "neo-rockabilly": [
+    "country",
+    "rock"
+  ],
+  "japanese boom bap": [
+    "hip hop",
+    "rap"
+  ],
+  "argentine telepop": [
+    "electronica",
+    "pop"
+  ],
+  "recorder": [
+    "classical",
+    "children's music",
+    "folk"
+  ],
+  "jazz venezolano": [
+    "jazz",
+    "world"
+  ],
+  "carimbo": [
+    "folk",
+    "world"
+  ],
+  "ethnotronica": [
+    "electronica",
+    "world"
+  ],
+  "spanish synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "boston drill": [
+    "hip hop",
+    "rap"
+  ],
+  "comedie musicale": [
+    "comedy",
+    "soundtrack"
+  ],
+  "sudanese hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "pagan black metal": [
+    "metal"
+  ],
+  "charva": [],
+  "russian viral rap": [
+    "hip hop",
+    "rap"
+  ],
+  "digital hardcore": [
+    "electronica",
+    "rock"
+  ],
+  "dong-yo": [
+    "children's music"
+  ],
+  "dutch house": [
+    "edm",
+    "electronica"
+  ],
+  "neo-psychedelic": [
+    "rock"
+  ],
+  "stoner rock": [
+    "rock",
+    "metal"
+  ],
+  "french rock": [
+    "rock",
+    "world"
+  ],
+  "heartland rock": [
+    "rock",
+    "country",
+    "folk"
+  ],
+  "soft rock": [
+    "rock",
+    "pop"
+  ],
+  "east coast hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "indiecoustica": [
+    "folk",
+    "pop",
+    "rock"
+  ],
+  "irish rock": [
+    "rock"
+  ],
+  "australian ska": [
+    "reggae",
+    "rock",
+    "world"
+  ],
+  "dutch edm": [
+    "edm",
+    "electronica"
+  ],
+  "russian classical piano": [
+    "classical",
+    "world"
+  ],
+  "hyperpop": [
+    "pop",
+    "electronica",
+    "edm"
+  ],
+  "golden age hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "country pop": [
+    "country",
+    "pop"
+  ],
+  "newfoundland indie": [
+    "rock",
+    "folk"
+  ],
+  "glitchcore": [
+    "edm",
+    "electronica"
+  ],
+  "late romantic era": [
+    "classical"
+  ],
+  "melbourne bounce international": [
+    "edm",
+    "electronica"
+  ],
+  "underground hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "swedish tropical house": [
+    "edm",
+    "electronica"
+  ],
+  "classify": [],
+  "power pop": [
+    "pop",
+    "rock"
+  ],
+  "dark synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "afrofuturism": [
+    "funk",
+    "jazz",
+    "electronica",
+    "hip hop",
+    "r&b",
+    "soul"
+  ],
+  "french romanticism": [
+    "classical",
+    "opera"
+  ],
+  "british folk": [
+    "folk",
+    "world"
+  ],
+  "21st century classical": [
+    "classical"
+  ],
+  "handpan": [
+    "new age",
+    "world",
+    "folk"
+  ],
+  "deep vocal jazz": [
+    "jazz"
+  ],
+  "canadian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "mpb": [
+    "world",
+    "pop",
+    "folk"
+  ],
+  "lounge": [
+    "jazz",
+    "electronica",
+    "pop"
+  ],
+  "polynesian hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "country rap": [
+    "country",
+    "rap"
+  ],
+  "chillwave": [
+    "electronica",
+    "pop"
+  ],
+  "japanese indie folk": [
+    "folk",
+    "world"
+  ],
+  "melbourne bounce": [
+    "edm",
+    "electronica"
+  ],
+  "french hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "christian music": [
+    "gospel"
+  ],
+  "texasgaze": [
+    "rock"
+  ],
+  "melanesian pop": [
+    "pop",
+    "world"
+  ],
+  "instrumental worship": [
+    "gospel"
+  ],
+  "reggae fusion": [
+    "reggae",
+    "pop",
+    "hip hop",
+    "r&b",
+    "rock",
+    "edm",
+    "electronica"
+  ],
+  "classic texas country": [
+    "country"
+  ],
+  "rva indie": [
+    "rock",
+    "pop"
+  ],
+  "socal indie": [
+    "rock",
+    "pop"
+  ],
+  "brutal deathcore": [
+    "metal"
+  ],
+  "polish alternative": [
+    "rock",
+    "world"
+  ],
+  "quiet storm": [
+    "r&b",
+    "soul"
+  ],
+  "australian surf rock": [
+    "rock"
+  ],
+  "post-hardcore": [
+    "rock"
+  ],
+  "kentucky hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "musica mexicana": [
+    "folk",
+    "world"
+  ],
+  "scottish singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "classical bassoon": [
+    "classical"
+  ],
+  "british jazz": [
+    "jazz"
+  ],
+  "future funk": [
+    "funk",
+    "electronica",
+    "edm"
+  ],
+  "toronto indie": [
+    "rock",
+    "pop"
+  ],
+  "neo-traditional bluegrass": [
+    "country",
+    "folk"
+  ],
+  "boogaloo": [
+    "soul",
+    "r&b",
+    "jazz"
+  ],
+  "k-pop girl group": [
+    "pop"
+  ],
+  "indie psych-pop": [
+    "pop",
+    "rock"
+  ],
+  "deconstructed club": [
+    "edm",
+    "electronica"
+  ],
+  "contrabass": [
+    "classical",
+    "opera",
+    "jazz",
+    "blues",
+    "folk",
+    "country",
+    "rock",
+    "soundtrack",
+    "world"
+  ],
+  "anime score": [
+    "soundtrack"
+  ],
+  "german orchestra": [
+    "classical"
+  ],
+  "salon music": [
+    "classical"
+  ],
+  "synth punk": [
+    "rock",
+    "electronica"
+  ],
+  "swedish alternative rock": [
+    "rock"
+  ],
+  "polka nortena": [
+    "folk",
+    "world"
+  ],
+  "jewish pop": [
+    "pop",
+    "world"
+  ],
+  "garage house": [
+    "edm",
+    "electronica"
+  ],
+  "washington indie": [
+    "rock"
+  ],
+  "acid rock": [
+    "rock"
+  ],
+  "belgian pop": [
+    "pop"
+  ],
+  "sleaze rock": [
+    "rock",
+    "metal"
+  ],
+  "krautrock": [
+    "rock",
+    "electronica"
+  ],
+  "orthodox chant": [
+    "classical",
+    "world"
+  ],
+  "gulf hip hop": [
+    "hip hop"
+  ],
+  "finnish jazz": [
+    "jazz",
+    "world"
+  ],
+  "italian adult pop": [
+    "pop"
+  ],
+  "baroque violin": [
+    "classical"
+  ],
+  "new orleans rap": [
+    "hip hop",
+    "rap"
+  ],
+  "brazilian soul": [
+    "soul",
+    "world"
+  ],
+  "irish electronic": [
+    "electronica",
+    "world",
+    "folk"
+  ],
+  "abstract idm": [
+    "electronica"
+  ],
+  "purple sound": [
+    "edm",
+    "electronica"
+  ],
+  "spanish rock": [
+    "rock",
+    "world"
+  ],
+  "soulful house": [
+    "edm",
+    "electronica",
+    "soul",
+    "r&b"
+  ],
+  "triangle indie": [
+    "rock"
+  ],
+  "rain": [
+    "new age"
+  ],
+  "seattle hip hop": [
+    "hip hop"
+  ],
+  "nordic contemporary classical": [
+    "classical"
+  ],
+  "lo-fi latino": [
+    "electronica",
+    "world"
+  ],
+  "mallsoft": [
+    "electronica",
+    "new age"
+  ],
+  "classic icelandic pop": [
+    "pop",
+    "world"
+  ],
+  "south african pop dance": [
+    "pop",
+    "edm",
+    "electronica",
+    "world"
+  ],
+  "waiata maori": [
+    "folk",
+    "world"
+  ],
+  "harpsichord": [
+    "classical"
+  ],
+  "british country": [
+    "country"
+  ],
+  "cancion melodica": [
+    "pop",
+    "world"
+  ],
+  "japanese jazz fusion": [
+    "jazz",
+    "world"
+  ],
+  "canadian old school hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "hammond organ": [
+    "jazz",
+    "blues",
+    "rock",
+    "funk",
+    "gospel",
+    "soul",
+    "r&b"
+  ],
+  "musica afroperuana": [
+    "world",
+    "folk"
+  ],
+  "ghettotech": [
+    "edm",
+    "electronica",
+    "hip hop"
+  ],
+  "mizrahi": [
+    "world",
+    "pop"
+  ],
+  "japanese guitar": [
+    "world"
+  ],
+  "norwegian folk rock": [
+    "folk",
+    "rock"
+  ],
+  "tucson indie": [
+    "rock",
+    "pop"
+  ],
+  "hard glam": [
+    "rock",
+    "metal"
+  ],
+  "krushfunk": [
+    "funk"
+  ],
+  "german r&b": [
+    "r&b"
+  ],
+  "baltic classical": [
+    "classical"
+  ],
+  "zoomergaze": [
+    "rock",
+    "pop",
+    "electronica"
+  ],
+  "experimental vocal": [
+    "classical"
+  ],
+  "vintage schlager": [
+    "pop",
+    "world"
+  ],
+  "canadian choir": [
+    "classical",
+    "gospel"
+  ],
+  "swedish americana": [
+    "country",
+    "folk"
+  ],
+  "gambian hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "monterrey indie": [
+    "rock",
+    "pop"
+  ],
+  "dub metal": [
+    "metal",
+    "reggae"
+  ],
+  "pops orchestra": [
+    "classical",
+    "pop"
+  ],
+  "japanese classical": [
+    "classical"
+  ],
+  "cascadia psych": [
+    "rock"
+  ],
+  "viral afropop": [
+    "pop",
+    "world"
+  ],
+  "krushclub": [
+    "edm",
+    "electronica"
+  ],
+  "east coast reggae": [
+    "reggae"
+  ],
+  "polyphony": [
+    "classical",
+    "opera",
+    "world"
+  ],
+  "stomp and whittle": [
+    "folk",
+    "country",
+    "blues"
+  ],
+  "anime lo-fi": [
+    "electronica",
+    "hip hop"
+  ],
+  "cambodian rock": [
+    "rock",
+    "world"
+  ],
+  "connecticut indie": [
+    "rock",
+    "pop"
+  ],
+  "norwegian house": [
+    "edm",
+    "electronica"
+  ],
+  "alabama metal": [
+    "metal"
+  ],
+  "swiss pop": [
+    "pop"
+  ],
+  "experimental classical": [
+    "classical"
+  ],
+  "free folk": [
+    "folk",
+    "world"
+  ],
+  "electroacoustic improvisation": [
+    "electronica",
+    "jazz",
+    "classical"
+  ],
+  "uk dancehall": [
+    "reggae"
+  ],
+  "spanish hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "sami": [
+    "folk",
+    "world"
+  ],
+  "umbanda": [
+    "world",
+    "folk"
+  ],
+  "vienna indie": [
+    "rock",
+    "pop"
+  ],
+  "virginia punk": [
+    "rock"
+  ],
+  "picopop": [
+    "pop",
+    "electronica"
+  ],
+  "musica baiana": [
+    "world"
+  ],
+  "accordion": [
+    "folk",
+    "world",
+    "country"
+  ],
+  "hiplife": [
+    "hip hop",
+    "world"
+  ],
+  "saskatchewan indie": [
+    "rock",
+    "pop"
+  ],
+  "russian modern classical": [
+    "classical"
+  ],
+  "old west": [
+    "country",
+    "folk"
+  ],
+  "oulu indie": [
+    "rock"
+  ],
+  "brazilian reggae": [
+    "reggae",
+    "world"
+  ],
+  "gypsy fusion": [
+    "world",
+    "folk"
+  ],
+  "mundart": [
+    "folk",
+    "world"
+  ],
+  "josei rap": [
+    "hip hop",
+    "rap"
+  ],
+  "romanian house": [
+    "edm",
+    "electronica"
+  ],
+  "medieval": [
+    "classical",
+    "world"
+  ],
+  "dutch moombahton": [
+    "edm",
+    "electronica"
+  ],
+  "hammered dulcimer": [
+    "folk",
+    "world"
+  ],
+  "old-time fiddle": [
+    "folk",
+    "country"
+  ],
+  "classic bangla pop": [
+    "pop",
+    "world"
+  ],
+  "brazilian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "ambient trance": [
+    "edm",
+    "electronica",
+    "new age"
+  ],
+  "latin christian": [
+    "gospel",
+    "world"
+  ],
+  "austrian choir": [
+    "classical",
+    "world"
+  ],
+  "uk dub": [
+    "reggae",
+    "electronica"
+  ],
+  "phonk brasileiro": [
+    "hip hop",
+    "rap"
+  ],
+  "asbury park indie": [
+    "rock",
+    "pop"
+  ],
+  "turkish black metal": [
+    "metal"
+  ],
+  "bolero mexicano": [
+    "world"
+  ],
+  "deep funk house": [
+    "funk",
+    "edm",
+    "electronica"
+  ],
+  "texas pop punk": [
+    "pop",
+    "rock"
+  ],
+  "icelandic traditional": [
+    "folk",
+    "world"
+  ],
+  "italian classical guitar": [
+    "classical",
+    "world"
+  ],
+  "victorian britain": [
+    "classical",
+    "world"
+  ],
+  "chimurenga": [
+    "world"
+  ],
+  "classic polish pop": [
+    "pop"
+  ],
+  "chinese bgm": [
+    "soundtrack",
+    "world"
+  ],
+  "rap montrealais": [
+    "rap",
+    "hip hop"
+  ],
+  "dream plugg": [
+    "rap",
+    "hip hop"
+  ],
+  "dutch dnb": [
+    "edm",
+    "electronica"
+  ],
+  "french folk pop": [
+    "folk",
+    "pop"
+  ],
+  "turkish pop": [
+    "pop",
+    "world"
+  ],
+  "psychobilly": [
+    "rock"
+  ],
+  "pinoy pop punk": [
+    "pop",
+    "rock"
+  ],
+  "piano mpb": [
+    "world",
+    "pop",
+    "folk"
+  ],
+  "kentucky metal": [
+    "metal"
+  ],
+  "pop virale italiano": [
+    "pop"
+  ],
+  "rap canario": [
+    "rap",
+    "hip hop"
+  ],
+  "japanese progressive house": [
+    "edm",
+    "electronica"
+  ],
+  "chinese hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "musique concrete": [
+    "electronica"
+  ],
+  "umea indie": [
+    "rock",
+    "pop"
+  ],
+  "taiwan instrumental": [
+    "world"
+  ],
+  "israeli hip hop": [
+    "hip hop"
+  ],
+  "norwegian classical": [
+    "classical"
+  ],
+  "indie triste": [
+    "rock",
+    "pop"
+  ],
+  "gospel drill": [
+    "gospel",
+    "hip hop",
+    "rap"
+  ],
+  "indie shoegaze": [
+    "rock"
+  ],
+  "kawaii metal": [
+    "metal",
+    "pop"
+  ],
+  "cover acustico": [
+    "pop",
+    "folk",
+    "rock"
+  ],
+  "bayerischer rap": [
+    "hip hop",
+    "rap"
+  ],
+  "rock alternativo espanol": [
+    "rock"
+  ],
+  "aussie emo": [
+    "rock"
+  ],
+  "chicago hardcore": [
+    "rock"
+  ],
+  "orlando indie": [
+    "rock",
+    "pop"
+  ],
+  "german indie rock": [
+    "rock"
+  ],
+  "danish hip hop": [
+    "hip hop"
+  ],
+  "indonesian pop punk": [
+    "pop",
+    "rock"
+  ],
+  "musica brasiliense": [
+    "world"
+  ],
+  "italogaze": [
+    "electronica",
+    "rock"
+  ],
+  "portuguese folk": [
+    "folk",
+    "world"
+  ],
+  "ambient": [
+    "new age",
+    "electronica"
+  ],
+  "latin hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "french soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "progressive rock": [
+    "rock"
+  ],
+  "folk punk": [
+    "folk",
+    "rock"
+  ],
+  "pop rock": [
+    "pop",
+    "rock"
+  ],
+  "southern soul": [
+    "soul",
+    "r&b"
+  ],
+  "instrumental hip hop": [
+    "hip hop"
+  ],
+  "uk pop": [
+    "pop"
+  ],
+  "pov: indie": [
+    "rock",
+    "pop",
+    "folk",
+    "electronica"
+  ],
+  "uk contemporary r&b": [
+    "r&b"
+  ],
+  "channel pop": [
+    "pop"
+  ],
+  "garage rock revival": [
+    "rock"
+  ],
+  "post-disco": [
+    "funk",
+    "r&b",
+    "soul",
+    "pop",
+    "electronica"
+  ],
+  "canadian electronic": [
+    "electronica"
+  ],
+  "austrian pop": [
+    "pop",
+    "world"
+  ],
+  "brostep": [
+    "edm",
+    "electronica"
+  ],
+  "filthstep": [
+    "edm",
+    "electronica"
+  ],
+  "lo-fi indie": [
+    "rock",
+    "pop"
+  ],
+  "deep disco house": [
+    "edm",
+    "electronica"
+  ],
+  "float house": [
+    "edm",
+    "electronica"
+  ],
+  "microhouse": [
+    "edm",
+    "electronica"
+  ],
+  "focus beats": [
+    "hip hop",
+    "electronica"
+  ],
+  "italian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "urban contemporary": [
+    "r&b",
+    "hip hop",
+    "soul"
+  ],
+  "hip pop": [
+    "hip hop",
+    "pop"
+  ],
+  "teen pop": [
+    "pop"
+  ],
+  "medieval folk": [
+    "folk",
+    "world"
+  ],
+  "jazz pop": [
+    "jazz",
+    "pop"
+  ],
+  "glitch hop": [
+    "edm",
+    "electronica",
+    "hip hop"
+  ],
+  "halftime dnb": [
+    "edm",
+    "electronica"
+  ],
+  "ambeat": [
+    "electronica",
+    "edm"
+  ],
+  "deep tropical house": [
+    "edm",
+    "electronica"
+  ],
+  "pagode novo": [
+    "world"
+  ],
+  "guitarra portuguesa": [
+    "folk",
+    "world"
+  ],
+  "electronic trap": [
+    "edm",
+    "electronica"
+  ],
+  "relaxative": [
+    "new age"
+  ],
+  "anglican liturgy": [
+    "classical"
+  ],
+  "danish indie": [
+    "rock",
+    "pop"
+  ],
+  "early music": [
+    "classical"
+  ],
+  "new age": [],
+  "synth funk": [
+    "funk",
+    "electronica"
+  ],
+  "alternative pop rock": [
+    "pop",
+    "rock"
+  ],
+  "brighton indie": [
+    "rock",
+    "pop"
+  ],
+  "italian classical piano": [
+    "classical",
+    "world"
+  ],
+  "el paso indie": [
+    "rock",
+    "pop"
+  ],
+  "brass band": [
+    "classical",
+    "jazz",
+    "funk",
+    "soul",
+    "world"
+  ],
+  "south african pop": [
+    "pop",
+    "world"
+  ],
+  "portuguese pop": [
+    "pop",
+    "world"
+  ],
+  "cleveland indie": [
+    "rock"
+  ],
+  "souldies": [
+    "soul"
+  ],
+  "uk house": [
+    "edm",
+    "electronica"
+  ],
+  "australian metalcore": [
+    "metal"
+  ],
+  "stoner metal": [
+    "metal",
+    "rock"
+  ],
+  "singing bowl": [
+    "new age",
+    "world"
+  ],
+  "melodipop": [
+    "pop"
+  ],
+  "swedish indie pop": [
+    "pop"
+  ],
+  "bubblegrunge": [
+    "pop",
+    "rock"
+  ],
+  "modern funk": [
+    "funk"
+  ],
+  "classic house": [
+    "edm",
+    "electronica"
+  ],
+  "australian children's music": [
+    "children's music"
+  ],
+  "bow pop": [
+    "pop"
+  ],
+  "dutch rap pop": [
+    "rap",
+    "pop"
+  ],
+  "chapel hill sound": [
+    "rock"
+  ],
+  "j-rock": [
+    "rock"
+  ],
+  "speedrun": [],
+  "musique mandingue": [
+    "world",
+    "folk"
+  ],
+  "high vibe": [
+    "new age"
+  ],
+  "scorecore": [
+    "soundtrack",
+    "metal",
+    "classical"
+  ],
+  "organic electronic": [
+    "electronica"
+  ],
+  "fremantle indie": [
+    "rock"
+  ],
+  "vintage italian soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "irish underground rap": [
+    "hip hop",
+    "rap"
+  ],
+  "australian jazz": [
+    "jazz"
+  ],
+  "drill espanol": [
+    "rap",
+    "hip hop"
+  ],
+  "deep disco": [
+    "edm",
+    "electronica",
+    "pop",
+    "funk",
+    "soul"
+  ],
+  "futuristic swag": [
+    "hip hop",
+    "rap",
+    "edm",
+    "electronica"
+  ],
+  "caucasian classical piano": [
+    "classical"
+  ],
+  "estonian pop": [
+    "pop",
+    "world"
+  ],
+  "middle east hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "instrumental grime": [
+    "hip hop",
+    "electronica",
+    "edm"
+  ],
+  "circus": [
+    "soundtrack"
+  ],
+  "brazilian modern jazz": [
+    "jazz",
+    "world"
+  ],
+  "hungarian classical performance": [
+    "classical"
+  ],
+  "old-time": [
+    "folk",
+    "country"
+  ],
+  "indie fuzzpop": [
+    "pop",
+    "rock"
+  ],
+  "slayer": [
+    "metal"
+  ],
+  "kindie rock": [
+    "children's music",
+    "rock"
+  ],
+  "west african jazz": [
+    "jazz",
+    "world"
+  ],
+  "midwest emo": [
+    "rock"
+  ],
+  "string orchestra": [
+    "classical"
+  ],
+  "parody": [
+    "comedy"
+  ],
+  "oakland indie": [
+    "rock",
+    "pop"
+  ],
+  "arkansas indie": [
+    "rock"
+  ],
+  "alaska indie": [
+    "rock",
+    "pop"
+  ],
+  "nordic shoegaze": [
+    "rock"
+  ],
+  "irish techno": [
+    "edm",
+    "electronica"
+  ],
+  "variete francaise": [
+    "pop",
+    "world"
+  ],
+  "native american traditional": [
+    "world",
+    "folk"
+  ],
+  "progressive death metal": [
+    "metal"
+  ],
+  "fake": [],
+  "psychedelic folk rock": [
+    "folk",
+    "rock"
+  ],
+  "charanga": [
+    "world",
+    "folk"
+  ],
+  "vaudeville": [
+    "comedy"
+  ],
+  "orebro indie": [
+    "rock",
+    "pop"
+  ],
+  "ragga jungle": [
+    "edm",
+    "electronica",
+    "reggae"
+  ],
+  "chicago drill": [
+    "hip hop",
+    "rap"
+  ],
+  "portuguese classical": [
+    "classical",
+    "world"
+  ],
+  "classical countertenor": [
+    "classical"
+  ],
+  "hi-nrg": [
+    "edm",
+    "electronica"
+  ],
+  "afroswing": [
+    "hip hop",
+    "r&b",
+    "reggae",
+    "world"
+  ],
+  "memphis indie": [
+    "rock"
+  ],
+  "dutch stoner rock": [
+    "rock"
+  ],
+  "tribal house": [
+    "edm",
+    "electronica"
+  ],
+  "swedish synth": [
+    "electronica",
+    "pop"
+  ],
+  "classical piano trio": [
+    "classical"
+  ],
+  "chinese classical piano": [
+    "classical",
+    "world"
+  ],
+  "israeli indie": [
+    "rock",
+    "world"
+  ],
+  "urbano mexicano": [
+    "hip hop",
+    "rap"
+  ],
+  "ottawa indie": [
+    "rock",
+    "pop"
+  ],
+  "abstractro": [
+    "electronica",
+    "rock"
+  ],
+  "jig and reel": [
+    "folk",
+    "world"
+  ],
+  "midwest shoegaze": [
+    "rock"
+  ],
+  "gregorian chant": [
+    "classical",
+    "world"
+  ],
+  "drama": [
+    "soundtrack"
+  ],
+  "tontipop": [
+    "pop"
+  ],
+  "norrbotten indie": [
+    "rock",
+    "pop"
+  ],
+  "little rock indie": [
+    "rock"
+  ],
+  "lithuanian electronic": [
+    "electronica"
+  ],
+  "throat singing": [
+    "world",
+    "folk"
+  ],
+  "raw techno": [
+    "edm",
+    "electronica"
+  ],
+  "dubsteppe": [
+    "edm",
+    "electronica"
+  ],
+  "baton rouge rap": [
+    "hip hop",
+    "rap"
+  ],
+  "czech punk": [
+    "rock",
+    "world"
+  ],
+  "michigan folk": [
+    "folk"
+  ],
+  "trad quebecois": [
+    "folk",
+    "world"
+  ],
+  "swedish classical": [
+    "classical",
+    "world"
+  ],
+  "hands up": [
+    "edm",
+    "electronica"
+  ],
+  "irish indie rock": [
+    "rock"
+  ],
+  "ghanaian alternative": [
+    "world",
+    "rock"
+  ],
+  "american shoegaze": [
+    "rock"
+  ],
+  "musica tamaulipeca": [
+    "folk",
+    "world"
+  ],
+  "brazilian edm": [
+    "edm",
+    "world"
+  ],
+  "rai": [
+    "world"
+  ],
+  "aarhus indie": [
+    "rock",
+    "pop"
+  ],
+  "new beat": [
+    "edm",
+    "electronica"
+  ],
+  "electro": [
+    "edm",
+    "electronica"
+  ],
+  "chanson humoristique": [
+    "comedy"
+  ],
+  "hungarian edm": [
+    "edm",
+    "electronica"
+  ],
+  "synthetic classical": [
+    "classical",
+    "electronica"
+  ],
+  "pre-war blues": [
+    "blues"
+  ],
+  "proto-techno": [
+    "edm",
+    "electronica"
+  ],
+  "indonesian r&b": [
+    "r&b",
+    "world"
+  ],
+  "turkish hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "tzadik": [
+    "classical",
+    "jazz",
+    "world",
+    "folk"
+  ],
+  "musical advocacy": [
+    "folk",
+    "rock",
+    "hip hop",
+    "reggae",
+    "world",
+    "gospel"
+  ],
+  "oaxaca indie": [
+    "rock",
+    "folk",
+    "pop",
+    "world"
+  ],
+  "belgian modern jazz": [
+    "jazz"
+  ],
+  "york indie": [
+    "rock",
+    "pop"
+  ],
+  "cabaret": [
+    "pop",
+    "jazz"
+  ],
+  "nu electro": [
+    "edm",
+    "electronica"
+  ],
+  "kleinkunst": [
+    "folk",
+    "world",
+    "comedy"
+  ],
+  "indian underground rap": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "munich indie": [
+    "rock",
+    "pop"
+  ],
+  "mbalax": [
+    "world",
+    "pop",
+    "funk"
+  ],
+  "ukhc": [
+    "edm",
+    "electronica"
+  ],
+  "corrosion": [
+    "metal",
+    "rock"
+  ],
+  "classic tunisian pop": [
+    "pop",
+    "world"
+  ],
+  "benga": [
+    "world",
+    "folk"
+  ],
+  "brazilian contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "doujin": [
+    "pop",
+    "electronica",
+    "edm",
+    "rock"
+  ],
+  "bagpipe": [
+    "folk",
+    "world"
+  ],
+  "finnish folk": [
+    "folk",
+    "world"
+  ],
+  "russian gangster rap": [
+    "rap",
+    "hip hop"
+  ],
+  "japanese soul": [
+    "soul",
+    "world"
+  ],
+  "nyc metal": [
+    "metal"
+  ],
+  "croatian electronic": [
+    "electronica",
+    "world"
+  ],
+  "zim hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "experimental dub": [
+    "reggae",
+    "electronica"
+  ],
+  "cocuk sarkilari": [
+    "children's music"
+  ],
+  "trinibad": [
+    "edm",
+    "electronica"
+  ],
+  "dusseldorf indie": [
+    "rock",
+    "pop"
+  ],
+  "techno kayo": [
+    "edm",
+    "electronica"
+  ],
+  "austro-german modernism": [
+    "classical"
+  ],
+  "experimental big band": [
+    "jazz"
+  ],
+  "arabic instrumental": [
+    "world"
+  ],
+  "persian pop": [
+    "pop",
+    "world"
+  ],
+  "chill breakcore": [
+    "edm",
+    "electronica"
+  ],
+  "christian metalcore": [
+    "metal"
+  ],
+  "baltic post-punk": [
+    "rock",
+    "world"
+  ],
+  "umea hardcore": [
+    "rock"
+  ],
+  "norwegian folk": [
+    "folk",
+    "world"
+  ],
+  "hyperpop francais": [
+    "pop",
+    "electronica"
+  ],
+  "canadian drill": [
+    "hip hop",
+    "rap"
+  ],
+  "emo punk": [
+    "rock"
+  ],
+  "black metal": [
+    "metal"
+  ],
+  "taiwanese indigenous music": [
+    "folk",
+    "world"
+  ],
+  "polish viral pop": [
+    "pop",
+    "world"
+  ],
+  "swiss metal": [
+    "metal"
+  ],
+  "russian trance": [
+    "edm",
+    "electronica"
+  ],
+  "icelandic choir": [
+    "classical",
+    "world"
+  ],
+  "eastern bloc groove": [
+    "world",
+    "funk"
+  ],
+  "chicha": [
+    "world",
+    "rock",
+    "folk"
+  ],
+  "pop": [],
+  "color noise": [
+    "electronica",
+    "new age",
+    "soundtrack"
+  ],
+  "chill r&b": [
+    "r&b"
+  ],
+  "classic soul": [
+    "soul",
+    "r&b"
+  ],
+  "japanese chill rap": [
+    "rap",
+    "hip hop"
+  ],
+  "classic garage rock": [
+    "rock"
+  ],
+  "indie jazz": [
+    "jazz"
+  ],
+  "banjo": [
+    "country",
+    "folk"
+  ],
+  "australian reggae fusion": [
+    "reggae",
+    "world"
+  ],
+  "australian electropop": [
+    "pop",
+    "electronica"
+  ],
+  "indie surf": [
+    "rock"
+  ],
+  "liverpool indie": [
+    "rock"
+  ],
+  "swedish pop": [
+    "pop",
+    "world"
+  ],
+  "indian indie": [
+    "world",
+    "pop",
+    "rock"
+  ],
+  "blues": [],
+  "background jazz": [
+    "jazz"
+  ],
+  "new york shoegaze": [
+    "rock"
+  ],
+  "southern rock": [
+    "rock",
+    "country",
+    "blues"
+  ],
+  "trap soul": [
+    "r&b",
+    "hip hop",
+    "soul"
+  ],
+  "folktronica": [
+    "folk",
+    "electronica"
+  ],
+  "new weird america": [
+    "folk"
+  ],
+  "ambient idm": [
+    "electronica",
+    "edm"
+  ],
+  "beatlesque": [
+    "pop",
+    "rock"
+  ],
+  "uk alternative pop": [
+    "pop",
+    "rock"
+  ],
+  "australian experimental": [
+    "electronica"
+  ],
+  "experimental pop": [
+    "pop",
+    "electronica"
+  ],
+  "australian pop": [
+    "pop"
+  ],
+  "lgbtq+ hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "reading indie": [
+    "rock",
+    "pop"
+  ],
+  "orchestral performance": [
+    "classical"
+  ],
+  "yacht rock": [
+    "rock",
+    "pop"
+  ],
+  "modern country pop": [
+    "country",
+    "pop"
+  ],
+  "new romantic": [
+    "pop",
+    "electronica"
+  ],
+  "drumless hip hop": [
+    "hip hop"
+  ],
+  "jazz fusion": [
+    "jazz",
+    "rock",
+    "funk"
+  ],
+  "bronx hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "pop edm": [
+    "pop",
+    "edm"
+  ],
+  "popping": [
+    "funk",
+    "hip hop"
+  ],
+  "dutch indie rock": [
+    "rock"
+  ],
+  "florida drill": [
+    "hip hop",
+    "rap"
+  ],
+  "suomi rock": [
+    "rock"
+  ],
+  "bedroom soul": [
+    "soul",
+    "r&b"
+  ],
+  "deathcore": [
+    "metal"
+  ],
+  "video game music": [
+    "soundtrack",
+    "classical",
+    "electronica"
+  ],
+  "dariacore": [
+    "edm",
+    "electronica"
+  ],
+  "mariachi": [
+    "folk",
+    "world"
+  ],
+  "folklore surero": [
+    "folk",
+    "world"
+  ],
+  "pop lgbtq+ brasileira": [
+    "pop",
+    "world"
+  ],
+  "russian romanticism": [
+    "classical"
+  ],
+  "syrian pop": [
+    "pop",
+    "world"
+  ],
+  "polish classical piano": [
+    "classical",
+    "world"
+  ],
+  "french jazz": [
+    "jazz"
+  ],
+  "theme": [
+    "soundtrack"
+  ],
+  "mande pop": [
+    "world",
+    "pop"
+  ],
+  "power thrash": [
+    "metal"
+  ],
+  "nz reggae": [
+    "reggae",
+    "world"
+  ],
+  "bmore": [
+    "edm",
+    "hip hop"
+  ],
+  "drone folk": [
+    "folk",
+    "new age"
+  ],
+  "workout product": [
+    "pop",
+    "edm",
+    "electronica",
+    "hip hop",
+    "rock"
+  ],
+  "mongolian pop": [
+    "pop",
+    "world"
+  ],
+  "south carolina indie": [
+    "rock",
+    "pop"
+  ],
+  "black comedy": [
+    "comedy"
+  ],
+  "instrumental funk": [
+    "funk"
+  ],
+  "nu gaze": [
+    "rock"
+  ],
+  "epicore": [
+    "metal",
+    "rock"
+  ],
+  "quebec indie": [
+    "rock",
+    "pop"
+  ],
+  "nigerian pop": [
+    "pop",
+    "world"
+  ],
+  "canadian celtic": [
+    "folk",
+    "world"
+  ],
+  "chicago punk": [
+    "rock"
+  ],
+  "bristol indie": [
+    "rock"
+  ],
+  "chill baile": [
+    "electronica",
+    "edm",
+    "funk",
+    "world"
+  ],
+  "experimental percussion": [
+    "classical",
+    "world",
+    "electronica"
+  ],
+  "skate punk": [
+    "rock"
+  ],
+  "ska": [
+    "reggae",
+    "rock",
+    "world"
+  ],
+  "west end": [
+    "soundtrack"
+  ],
+  "cambridge choir": [
+    "classical"
+  ],
+  "nouvelle chanson francaise": [
+    "world",
+    "folk",
+    "pop"
+  ],
+  "black death": [
+    "metal"
+  ],
+  "ukrainian classical piano": [
+    "classical",
+    "world"
+  ],
+  "k-pop boy group": [
+    "pop"
+  ],
+  "maine indie": [
+    "rock",
+    "folk",
+    "pop"
+  ],
+  "hyper-rock": [
+    "rock"
+  ],
+  "french orchestra": [
+    "classical",
+    "world"
+  ],
+  "bossa nova cover": [
+    "jazz",
+    "world"
+  ],
+  "surinamese pop": [
+    "pop",
+    "world"
+  ],
+  "depressive black metal": [
+    "metal"
+  ],
+  "slow game": [
+    "soundtrack"
+  ],
+  "american modern classical": [
+    "classical"
+  ],
+  "spanish pop": [
+    "pop",
+    "world"
+  ],
+  "manitoba indie": [
+    "rock"
+  ],
+  "belgian dance": [
+    "edm",
+    "electronica"
+  ],
+  "korean r&b": [
+    "r&b"
+  ],
+  "irish pub song": [
+    "folk",
+    "world"
+  ],
+  "gainesville indie": [
+    "rock",
+    "pop"
+  ],
+  "classical bass": [
+    "classical"
+  ],
+  "nantes indie": [
+    "pop",
+    "rock"
+  ],
+  "alpine yodeling": [
+    "folk",
+    "world"
+  ],
+  "gotlandsk musik": [
+    "folk",
+    "world"
+  ],
+  "swedish indie folk": [
+    "folk",
+    "world"
+  ],
+  "spiritual hip hop": [
+    "hip hop",
+    "gospel"
+  ],
+  "ghanaian pop": [
+    "pop",
+    "world"
+  ],
+  "c86": [
+    "pop",
+    "rock"
+  ],
+  "turkish classical performance": [
+    "classical",
+    "world"
+  ],
+  "delta blues": [
+    "blues"
+  ],
+  "west australian hip hop": [
+    "hip hop"
+  ],
+  "kent indie": [
+    "rock",
+    "pop"
+  ],
+  "hardcore": [
+    "rock",
+    "edm",
+    "electronica"
+  ],
+  "lo star": [
+    "electronica"
+  ],
+  "xhosa": [
+    "world",
+    "folk"
+  ],
+  "acid house": [
+    "edm",
+    "electronica"
+  ],
+  "pink noise": [
+    "new age",
+    "electronica"
+  ],
+  "swamp pop": [
+    "pop",
+    "r&b",
+    "country",
+    "soul"
+  ],
+  "clean comedy": [
+    "comedy"
+  ],
+  "paisley underground": [
+    "rock"
+  ],
+  "estonian rock": [
+    "rock",
+    "world"
+  ],
+  "honky tonk": [
+    "country"
+  ],
+  "psychedelic space rock": [
+    "rock"
+  ],
+  "scottish new wave": [
+    "rock",
+    "pop"
+  ],
+  "classic belgian pop": [
+    "pop"
+  ],
+  "college marching band": [
+    "classical",
+    "pop",
+    "rock"
+  ],
+  "deep adult standards": [
+    "pop",
+    "jazz"
+  ],
+  "manchester hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "vocal house": [
+    "edm",
+    "electronica"
+  ],
+  "bulgarian folk": [
+    "folk",
+    "world"
+  ],
+  "moldovan pop": [
+    "pop",
+    "world"
+  ],
+  "axe": [
+    "world",
+    "pop"
+  ],
+  "persian traditional": [
+    "classical",
+    "folk",
+    "world"
+  ],
+  "nottingham indie": [
+    "rock"
+  ],
+  "hungarian indie": [
+    "rock",
+    "pop"
+  ],
+  "brass ensemble": [
+    "classical"
+  ],
+  "old school bassline": [
+    "edm",
+    "electronica"
+  ],
+  "russian post-punk": [
+    "rock",
+    "world"
+  ],
+  "lafayette indie": [
+    "rock",
+    "pop"
+  ],
+  "finnish soul": [
+    "soul",
+    "world"
+  ],
+  "calypso": [
+    "world",
+    "folk"
+  ],
+  "deep dance pop": [
+    "pop",
+    "edm",
+    "electronica"
+  ],
+  "british children's music": [
+    "children's music"
+  ],
+  "cumbia sonidera": [
+    "folk",
+    "world"
+  ],
+  "swedish country": [
+    "country",
+    "world"
+  ],
+  "san diego rap": [
+    "hip hop",
+    "rap"
+  ],
+  "chapman stick": [
+    "rock",
+    "jazz"
+  ],
+  "viral trap": [
+    "hip hop",
+    "rap"
+  ],
+  "southern gospel": [
+    "gospel"
+  ],
+  "psicodelia chilena": [
+    "rock"
+  ],
+  "kenyan r&b": [
+    "r&b",
+    "world"
+  ],
+  "charlottesville indie": [
+    "rock"
+  ],
+  "straight edge": [
+    "rock"
+  ],
+  "j-pop girl group": [
+    "pop"
+  ],
+  "mongolian folk": [
+    "folk",
+    "world"
+  ],
+  "japanese drill": [
+    "hip hop",
+    "rap"
+  ],
+  "canzone d'autore": [
+    "pop",
+    "folk",
+    "world"
+  ],
+  "russian indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "christchurch indie": [
+    "rock",
+    "pop"
+  ],
+  "pop cristiano": [
+    "pop",
+    "gospel"
+  ],
+  "musique guadeloupe": [
+    "world"
+  ],
+  "manguebeat": [
+    "world",
+    "rock",
+    "funk",
+    "hip hop",
+    "electronica"
+  ],
+  "game mood": [
+    "soundtrack",
+    "electronica"
+  ],
+  "pakistani hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "deep ambient": [
+    "new age",
+    "electronica"
+  ],
+  "gaita": [
+    "folk",
+    "world"
+  ],
+  "guyanese pop": [
+    "pop",
+    "world"
+  ],
+  "spanish classical piano": [
+    "classical"
+  ],
+  "luxembourgian indie": [
+    "rock"
+  ],
+  "washboard": [
+    "folk",
+    "blues",
+    "country",
+    "jazz"
+  ],
+  "chinese folk": [
+    "folk",
+    "world"
+  ],
+  "uk christian rap": [
+    "gospel",
+    "rap",
+    "hip hop"
+  ],
+  "rap catala": [
+    "rap",
+    "hip hop"
+  ],
+  "school choir": [
+    "children's music",
+    "classical"
+  ],
+  "operetta": [
+    "opera",
+    "classical"
+  ],
+  "gymcore": [
+    "edm",
+    "electronica"
+  ],
+  "german post-hardcore": [
+    "rock"
+  ],
+  "korean electronic": [
+    "electronica",
+    "world"
+  ],
+  "gothabilly": [
+    "rock",
+    "country"
+  ],
+  "protest folk": [
+    "folk"
+  ],
+  "nueva cancion": [
+    "folk",
+    "world"
+  ],
+  "bolero cubano": [
+    "world"
+  ],
+  "orkiestra symfoniczna": [
+    "classical"
+  ],
+  "vallenato": [
+    "folk",
+    "world"
+  ],
+  "korean trap": [
+    "hip hop",
+    "rap"
+  ],
+  "indie psychedelic rock": [
+    "rock"
+  ],
+  "rap napoletano": [
+    "rap",
+    "hip hop"
+  ],
+  "chinese indie pop": [
+    "pop",
+    "world"
+  ],
+  "dark wave": [
+    "rock",
+    "electronica"
+  ],
+  "indian ambient": [
+    "new age",
+    "electronica",
+    "world"
+  ],
+  "italian baritone": [
+    "opera",
+    "classical"
+  ],
+  "portuguese indie": [
+    "rock",
+    "pop"
+  ],
+  "german contemporary classical": [
+    "classical"
+  ],
+  "tabla": [
+    "classical",
+    "world"
+  ],
+  "hyperpop en espanol": [
+    "pop",
+    "electronica"
+  ],
+  "darkstep": [
+    "edm",
+    "electronica"
+  ],
+  "nz dnb": [
+    "edm",
+    "electronica"
+  ],
+  "techno remix": [
+    "edm",
+    "electronica"
+  ],
+  "italian gothic": [
+    "rock"
+  ],
+  "african experimental": [
+    "world"
+  ],
+  "finnish trap": [
+    "hip hop",
+    "rap"
+  ],
+  "siberian folk": [
+    "folk",
+    "world"
+  ],
+  "classical horn": [
+    "classical"
+  ],
+  "ambient dub techno": [
+    "electronica",
+    "edm"
+  ],
+  "canzone genovese": [
+    "folk",
+    "world"
+  ],
+  "liminal space": [
+    "new age",
+    "electronica",
+    "soundtrack"
+  ],
+  "swedish trap": [
+    "hip hop",
+    "rap"
+  ],
+  "guinean pop": [
+    "pop",
+    "world"
+  ],
+  "noise": [
+    "electronica"
+  ],
+  "taiwan indie": [
+    "rock",
+    "pop"
+  ],
+  "indonesian viral pop": [
+    "pop",
+    "world"
+  ],
+  "pennsylvania hardcore": [
+    "rock"
+  ],
+  "blackened screamo": [
+    "metal",
+    "rock"
+  ],
+  "classic bhangra": [
+    "folk",
+    "world"
+  ],
+  "electronica argentina": [
+    "electronica",
+    "world"
+  ],
+  "taiwan hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "german blues": [
+    "blues"
+  ],
+  "turkish metal": [
+    "metal",
+    "world"
+  ],
+  "greek hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "greek trap": [
+    "hip hop",
+    "rap"
+  ],
+  "warrington indie": [
+    "rock",
+    "pop"
+  ],
+  "abstract beats": [
+    "electronica",
+    "hip hop"
+  ],
+  "reggaeton": [
+    "reggae",
+    "hip hop",
+    "rap"
+  ],
+  "electro house": [
+    "edm",
+    "electronica"
+  ],
+  "afropop": [
+    "pop",
+    "world"
+  ],
+  "ghanaian hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "lilith": [
+    "folk",
+    "pop",
+    "rock"
+  ],
+  "political hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "new orleans blues": [
+    "blues"
+  ],
+  "electric blues": [
+    "blues"
+  ],
+  "soul blues": [
+    "blues",
+    "soul"
+  ],
+  "pixie": [
+    "rock"
+  ],
+  "chillstep": [
+    "edm",
+    "electronica"
+  ],
+  "dancefloor dnb": [
+    "edm",
+    "electronica"
+  ],
+  "irish pop": [
+    "pop",
+    "world"
+  ],
+  "country dawn": [
+    "country"
+  ],
+  "british soul": [
+    "soul"
+  ],
+  "chant religieux": [
+    "gospel",
+    "classical",
+    "world"
+  ],
+  "ontario indie": [
+    "rock",
+    "pop"
+  ],
+  "asian american hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "orchestral soundtrack": [
+    "classical",
+    "soundtrack"
+  ],
+  "mississippi indie": [
+    "rock",
+    "folk"
+  ],
+  "bebop": [
+    "jazz"
+  ],
+  "chill beats": [
+    "electronica",
+    "hip hop"
+  ],
+  "pop punk": [
+    "pop",
+    "rock"
+  ],
+  "cosmic american": [
+    "country",
+    "rock",
+    "folk",
+    "soul",
+    "blues"
+  ],
+  "neo-synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "electronica": [],
+  "hardcore punk": [
+    "rock"
+  ],
+  "desert blues": [
+    "blues",
+    "world"
+  ],
+  "post-minimalism": [
+    "classical",
+    "new age"
+  ],
+  "future garage": [
+    "edm",
+    "electronica"
+  ],
+  "australian rock": [
+    "rock"
+  ],
+  "deep new americana": [
+    "folk",
+    "country",
+    "rock"
+  ],
+  "gangster rap": [
+    "hip hop",
+    "rap"
+  ],
+  "canadian folk": [
+    "folk"
+  ],
+  "healing hz": [
+    "new age"
+  ],
+  "dancehall": [
+    "reggae",
+    "world"
+  ],
+  "dancehall guyanaise": [
+    "reggae",
+    "world"
+  ],
+  "shatta": [
+    "reggae",
+    "world"
+  ],
+  "medieval rock": [
+    "rock",
+    "world"
+  ],
+  "uk post-punk": [
+    "rock"
+  ],
+  "buffalo hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "shimmer psych": [
+    "rock"
+  ],
+  "salsa": [
+    "world"
+  ],
+  "thai viral pop": [
+    "pop",
+    "world"
+  ],
+  "nordic classical piano": [
+    "classical"
+  ],
+  "reggae": [],
+  "british choir": [
+    "classical"
+  ],
+  "choral": [
+    "classical",
+    "gospel",
+    "world"
+  ],
+  "armenian folk": [
+    "folk",
+    "world"
+  ],
+  "cape town indie": [
+    "rock",
+    "world"
+  ],
+  "new weird finland": [
+    "rock",
+    "folk"
+  ],
+  "ska mexicano": [
+    "reggae",
+    "rock",
+    "world"
+  ],
+  "ska punk": [
+    "rock",
+    "reggae"
+  ],
+  "neo mellow": [
+    "pop",
+    "rock"
+  ],
+  "classical percussion": [
+    "classical"
+  ],
+  "german hard rock": [
+    "rock"
+  ],
+  "drone": [
+    "new age",
+    "electronica",
+    "classical"
+  ],
+  "indian lo-fi": [
+    "world",
+    "hip hop",
+    "electronica"
+  ],
+  "polish classical": [
+    "classical",
+    "world"
+  ],
+  "kentucky indie": [
+    "rock",
+    "pop"
+  ],
+  "lebanese pop": [
+    "pop",
+    "world"
+  ],
+  "hypnagogic pop": [
+    "pop",
+    "electronica"
+  ],
+  "cloud rap francais": [
+    "rap",
+    "hip hop"
+  ],
+  "sped up": [
+    "pop",
+    "edm",
+    "electronica",
+    "hip hop",
+    "rap"
+  ],
+  "ambient folk": [
+    "folk",
+    "new age"
+  ],
+  "rune folk": [
+    "folk",
+    "world"
+  ],
+  "jersey club": [
+    "edm",
+    "electronica"
+  ],
+  "norwegian pop": [
+    "pop"
+  ],
+  "dutch trance": [
+    "edm",
+    "electronica"
+  ],
+  "spirituals": [
+    "gospel",
+    "folk"
+  ],
+  "estonian jazz": [
+    "jazz",
+    "world"
+  ],
+  "mexican pop": [
+    "pop",
+    "world"
+  ],
+  "lowercase": [
+    "new age",
+    "electronica"
+  ],
+  "vocal ensemble": [
+    "classical",
+    "opera",
+    "gospel",
+    "pop",
+    "world"
+  ],
+  "french classical piano": [
+    "classical",
+    "world"
+  ],
+  "anime rap": [
+    "rap",
+    "hip hop"
+  ],
+  "jazztronica": [
+    "jazz",
+    "electronica"
+  ],
+  "oxford indie": [
+    "rock",
+    "pop"
+  ],
+  "classical era": [
+    "classical"
+  ],
+  "jacksonville indie": [
+    "rock",
+    "pop"
+  ],
+  "mexican rock": [
+    "rock",
+    "world"
+  ],
+  "balfolk": [
+    "folk",
+    "world"
+  ],
+  "bakersfield sound": [
+    "country"
+  ],
+  "comfy synth": [
+    "electronica",
+    "new age",
+    "pop"
+  ],
+  "ballet class": [
+    "classical"
+  ],
+  "brazilian jazz": [
+    "jazz",
+    "world"
+  ],
+  "jazz harp": [
+    "jazz"
+  ],
+  "iraqi hip hop": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "war metal": [
+    "metal"
+  ],
+  "british classical piano": [
+    "classical"
+  ],
+  "palestinian pop": [
+    "pop",
+    "world"
+  ],
+  "serbian electronic": [
+    "electronica",
+    "world"
+  ],
+  "cleveland metal": [
+    "metal"
+  ],
+  "australian alternative pop": [
+    "pop",
+    "rock"
+  ],
+  "cornwall indie": [
+    "rock",
+    "pop"
+  ],
+  "brisbane indie": [
+    "rock",
+    "pop"
+  ],
+  "colombian rock": [
+    "rock",
+    "world"
+  ],
+  "folclor colombiano": [
+    "folk",
+    "world"
+  ],
+  "fallen angel": [
+    "rock",
+    "metal"
+  ],
+  "gothic symphonic metal": [
+    "metal",
+    "classical"
+  ],
+  "latin soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "acoustic punk": [
+    "folk",
+    "rock"
+  ],
+  "mandible": [],
+  "australian choir": [
+    "classical",
+    "world"
+  ],
+  "irish hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "jazz house": [
+    "jazz",
+    "edm"
+  ],
+  "punk blues": [
+    "blues",
+    "rock"
+  ],
+  "merengue": [
+    "world"
+  ],
+  "swedish metal": [
+    "metal"
+  ],
+  "christian a cappella": [
+    "gospel"
+  ],
+  "mambo": [
+    "world"
+  ],
+  "leicester indie": [
+    "rock"
+  ],
+  "nigerian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "ambient psychill": [
+    "electronica",
+    "new age"
+  ],
+  "nz singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "british dance band": [
+    "jazz",
+    "pop"
+  ],
+  "classic opm": [
+    "pop",
+    "world"
+  ],
+  "sertanejo universitario": [
+    "country",
+    "pop"
+  ],
+  "australian house": [
+    "edm",
+    "electronica"
+  ],
+  "jungle": [
+    "edm",
+    "electronica"
+  ],
+  "indie rock colombiano": [
+    "rock",
+    "world"
+  ],
+  "dutch classical piano": [
+    "classical"
+  ],
+  "classic french pop": [
+    "pop",
+    "world"
+  ],
+  "pluggnb": [
+    "hip hop",
+    "rap",
+    "r&b"
+  ],
+  "post-doom metal": [
+    "metal"
+  ],
+  "spanish baroque": [
+    "classical",
+    "world"
+  ],
+  "rennes indie": [
+    "rock",
+    "pop"
+  ],
+  "musique nigerienne": [
+    "world"
+  ],
+  "clawhammer banjo": [
+    "folk",
+    "country"
+  ],
+  "world worship": [
+    "gospel",
+    "world"
+  ],
+  "flamenco": [
+    "folk",
+    "world"
+  ],
+  "classic pakistani pop": [
+    "pop",
+    "world"
+  ],
+  "dembow dominicano": [
+    "reggae",
+    "hip hop",
+    "world"
+  ],
+  "schranz": [
+    "edm",
+    "electronica"
+  ],
+  "singaporean indie": [
+    "rock",
+    "pop",
+    "folk"
+  ],
+  "turkish rock": [
+    "rock",
+    "world"
+  ],
+  "cathedral choir": [
+    "classical"
+  ],
+  "argentine alternative rock": [
+    "rock",
+    "world"
+  ],
+  "song poem": [
+    "pop",
+    "rock",
+    "country",
+    "folk"
+  ],
+  "boogie": [
+    "blues",
+    "funk",
+    "r&b",
+    "soul"
+  ],
+  "alternative ccm": [
+    "gospel",
+    "rock"
+  ],
+  "cork indie": [
+    "rock",
+    "pop"
+  ],
+  "hypertechno": [
+    "edm",
+    "electronica"
+  ],
+  "deep chill": [
+    "electronica",
+    "new age"
+  ],
+  "instrumental acoustic guitar": [
+    "folk",
+    "classical",
+    "new age",
+    "country",
+    "blues",
+    "world",
+    "jazz"
+  ],
+  "speed house": [
+    "edm"
+  ],
+  "world chill": [
+    "world",
+    "electronica"
+  ],
+  "irish shoegaze": [
+    "rock"
+  ],
+  "finnish electro": [
+    "electronica"
+  ],
+  "bangladeshi hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "trop rock": [
+    "rock",
+    "country",
+    "folk",
+    "reggae"
+  ],
+  "classic progressive house": [
+    "edm",
+    "electronica"
+  ],
+  "romanian classical piano": [
+    "classical"
+  ],
+  "frankfurt electronic": [
+    "electronica",
+    "edm"
+  ],
+  "classic j-pop": [
+    "pop"
+  ],
+  "deep brazilian pop": [
+    "pop",
+    "world"
+  ],
+  "french baroque": [
+    "classical"
+  ],
+  "classic danish pop": [
+    "pop",
+    "world"
+  ],
+  "austrian classical piano": [
+    "classical"
+  ],
+  "early romantic era": [
+    "classical"
+  ],
+  "singaporean pop": [
+    "pop",
+    "world"
+  ],
+  "indie boliviano": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "underground grunge": [
+    "rock"
+  ],
+  "pagode baiano": [
+    "world"
+  ],
+  "samba reggae": [
+    "reggae",
+    "world"
+  ],
+  "gabber": [
+    "edm",
+    "electronica"
+  ],
+  "nl folk": [
+    "folk"
+  ],
+  "japanese alternative pop": [
+    "pop"
+  ],
+  "chill phonk": [
+    "hip hop",
+    "rap",
+    "electronica",
+    "edm"
+  ],
+  "uilleann pipes": [
+    "folk",
+    "world"
+  ],
+  "j-reggae": [
+    "reggae",
+    "world"
+  ],
+  "german post-rock": [
+    "rock"
+  ],
+  "danish black metal": [
+    "metal"
+  ],
+  "experimental bass": [
+    "edm",
+    "electronica"
+  ],
+  "comedy": [],
+  "pittsburgh indie rock": [
+    "rock"
+  ],
+  "trova": [
+    "folk",
+    "world"
+  ],
+  "belfast indie": [
+    "rock",
+    "pop"
+  ],
+  "paracana": [],
+  "samba moderno": [
+    "world"
+  ],
+  "hard minimal techno": [
+    "edm",
+    "electronica"
+  ],
+  "historic classical performance": [
+    "classical"
+  ],
+  "scottish techno": [
+    "edm",
+    "electronica"
+  ],
+  "sacred steel": [
+    "gospel",
+    "blues"
+  ],
+  "chinese singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "uk beatdown": [
+    "edm",
+    "electronica"
+  ],
+  "ukrainian indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "maghreb": [
+    "world",
+    "folk"
+  ],
+  "polish electronica": [
+    "electronica"
+  ],
+  "spacesynth": [
+    "electronica",
+    "edm"
+  ],
+  "black punk": [
+    "metal",
+    "rock"
+  ],
+  "arkansas hip hop": [
+    "hip hop"
+  ],
+  "kompa": [
+    "world"
+  ],
+  "solipsynthm": [
+    "electronica",
+    "edm"
+  ],
+  "jangle rock": [
+    "rock",
+    "pop"
+  ],
+  "uae indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "japanese new wave": [
+    "rock",
+    "pop"
+  ],
+  "british math rock": [
+    "rock"
+  ],
+  "drift phonk": [
+    "hip hop",
+    "rap"
+  ],
+  "finlandssvenska musik": [
+    "world",
+    "folk"
+  ],
+  "musique mariage algerien": [
+    "world",
+    "folk"
+  ],
+  "mongolian hip hop": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "norwegian black metal": [
+    "metal"
+  ],
+  "limerick indie": [
+    "rock",
+    "pop"
+  ],
+  "frafra": [
+    "world",
+    "folk"
+  ],
+  "pittsburgh metal": [
+    "metal"
+  ],
+  "albanian rock": [
+    "rock",
+    "world"
+  ],
+  "german trance": [
+    "edm",
+    "electronica"
+  ],
+  "israeli techno": [
+    "edm",
+    "electronica"
+  ],
+  "kentucky mountain folk": [
+    "folk",
+    "country"
+  ],
+  "afrikaans": [
+    "world"
+  ],
+  "folk rock italiano": [
+    "folk",
+    "rock"
+  ],
+  "cdmx indie": [
+    "rock",
+    "pop"
+  ],
+  "dark folk": [
+    "folk"
+  ],
+  "nova musica carioca": [
+    "world",
+    "pop"
+  ],
+  "basel indie": [
+    "rock",
+    "pop"
+  ],
+  "art pop": [
+    "pop"
+  ],
+  "latin jazz": [
+    "jazz",
+    "world"
+  ],
+  "pop rap": [
+    "pop",
+    "rap"
+  ],
+  "scandipop": [
+    "pop"
+  ],
+  "merseybeat": [
+    "rock",
+    "pop"
+  ],
+  "neon pop punk": [
+    "pop",
+    "rock"
+  ],
+  "complextro": [
+    "edm",
+    "electronica"
+  ],
+  "indian classical": [
+    "classical",
+    "world"
+  ],
+  "drift": [
+    "electronica",
+    "edm",
+    "new age"
+  ],
+  "post-rock": [
+    "rock"
+  ],
+  "palm desert scene": [
+    "rock"
+  ],
+  "ragtime": [
+    "jazz"
+  ],
+  "britpop": [
+    "rock",
+    "pop"
+  ],
+  "malayalam indie": [
+    "world",
+    "rock",
+    "pop"
+  ],
+  "uk alternative hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "american contemporary classical": [
+    "classical"
+  ],
+  "avant-garde": [
+    "classical",
+    "jazz",
+    "electronica",
+    "rock"
+  ],
+  "dance pop": [
+    "pop",
+    "edm"
+  ],
+  "shanty": [
+    "folk",
+    "world"
+  ],
+  "new isolationism": [
+    "electronica"
+  ],
+  "atl hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "trap": [
+    "hip hop",
+    "rap"
+  ],
+  "sleep": [
+    "new age",
+    "classical",
+    "electronica"
+  ],
+  "reggaeton colombiano": [
+    "reggae",
+    "hip hop",
+    "world"
+  ],
+  "fado": [
+    "folk",
+    "world"
+  ],
+  "boom bap": [
+    "hip hop",
+    "rap"
+  ],
+  "puerto rican rock": [
+    "rock",
+    "world"
+  ],
+  "nu disco": [
+    "edm",
+    "electronica",
+    "funk"
+  ],
+  "british modern classical": [
+    "classical"
+  ],
+  "detroit hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "modern jazz piano": [
+    "jazz"
+  ],
+  "roots americana": [
+    "folk",
+    "country",
+    "blues"
+  ],
+  "celtic rock": [
+    "folk",
+    "rock",
+    "world"
+  ],
+  "canadian singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "fijian pop": [
+    "pop",
+    "world"
+  ],
+  "african rock": [
+    "rock",
+    "world"
+  ],
+  "new age piano": [
+    "new age"
+  ],
+  "christian hard rock": [
+    "rock"
+  ],
+  "karaoke": [
+    "pop",
+    "rock"
+  ],
+  "tribute": [
+    "rock",
+    "pop"
+  ],
+  "hollywood": [
+    "soundtrack"
+  ],
+  "canadian contemporary country": [
+    "country"
+  ],
+  "ukulele cover": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "blackened deathcore": [
+    "metal"
+  ],
+  "deep smooth jazz": [
+    "jazz"
+  ],
+  "symphonic rock": [
+    "rock",
+    "classical"
+  ],
+  "man's orchestra": [
+    "classical",
+    "soundtrack",
+    "pop"
+  ],
+  "calming instrumental": [
+    "new age",
+    "classical",
+    "soundtrack",
+    "electronica"
+  ],
+  "tape club": [
+    "electronica",
+    "pop",
+    "rock"
+  ],
+  "fingerstyle": [
+    "classical",
+    "blues",
+    "country",
+    "folk"
+  ],
+  "melodic house": [
+    "edm",
+    "electronica"
+  ],
+  "wu fam": [
+    "hip hop",
+    "rap"
+  ],
+  "scottish indie folk": [
+    "folk"
+  ],
+  "nordic orchestra": [
+    "classical",
+    "world"
+  ],
+  "r&b en espanol": [
+    "r&b",
+    "world"
+  ],
+  "danish folk": [
+    "folk",
+    "world"
+  ],
+  "piano rock": [
+    "rock"
+  ],
+  "bedroom r&b": [
+    "r&b",
+    "pop"
+  ],
+  "drone metal": [
+    "metal"
+  ],
+  "j-idol": [
+    "pop"
+  ],
+  "baroque": [
+    "classical"
+  ],
+  "modern alternative rock": [
+    "rock"
+  ],
+  "midwest americana": [
+    "folk",
+    "country",
+    "rock"
+  ],
+  "minneapolis indie": [
+    "rock"
+  ],
+  "boston indie": [
+    "rock",
+    "pop"
+  ],
+  "soul flow": [
+    "soul",
+    "r&b"
+  ],
+  "australian ambient": [
+    "new age",
+    "electronica"
+  ],
+  "hauntology": [
+    "electronica"
+  ],
+  "piano cover": [
+    "pop",
+    "classical",
+    "jazz",
+    "soundtrack"
+  ],
+  "shamanic": [
+    "new age",
+    "world",
+    "folk"
+  ],
+  "swedish synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "american post-punk": [
+    "rock"
+  ],
+  "azontobeats": [
+    "world",
+    "hip hop"
+  ],
+  "swedish electropop": [
+    "pop",
+    "electronica"
+  ],
+  "lds": [
+    "gospel"
+  ],
+  "korean electropop": [
+    "pop",
+    "electronica"
+  ],
+  "new jersey rap": [
+    "rap",
+    "hip hop"
+  ],
+  "instrumental soul": [
+    "soul"
+  ],
+  "slam poetry": [
+    "hip hop",
+    "rap"
+  ],
+  "vancouver punk": [
+    "rock"
+  ],
+  "vgm instrumental": [
+    "soundtrack",
+    "electronica"
+  ],
+  "christian metal": [
+    "metal",
+    "gospel"
+  ],
+  "southern metal": [
+    "metal",
+    "rock"
+  ],
+  "space age pop": [
+    "pop"
+  ],
+  "nu skool breaks": [
+    "edm",
+    "electronica"
+  ],
+  "funk paulista": [
+    "funk",
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "basshall": [
+    "edm",
+    "electronica",
+    "reggae"
+  ],
+  "wellington indie": [
+    "rock",
+    "pop"
+  ],
+  "pianissimo": [],
+  "olympia wa indie": [
+    "rock",
+    "pop"
+  ],
+  "acid jazz": [
+    "jazz",
+    "funk",
+    "soul",
+    "hip hop",
+    "r&b",
+    "electronica"
+  ],
+  "proto-hyperpop": [
+    "pop",
+    "electronica",
+    "edm"
+  ],
+  "japanese psychedelic": [
+    "rock",
+    "world"
+  ],
+  "japanese psychedelic rock": [
+    "rock",
+    "world"
+  ],
+  "oklahoma country": [
+    "country"
+  ],
+  "j-indie": [
+    "rock",
+    "pop"
+  ],
+  "flute rock": [
+    "rock"
+  ],
+  "spanish electronic": [
+    "electronica",
+    "edm",
+    "world"
+  ],
+  "folclor afrocolombiano": [
+    "folk",
+    "world"
+  ],
+  "slowed and reverb": [
+    "hip hop",
+    "rap",
+    "r&b",
+    "pop",
+    "electronica"
+  ],
+  "neo-psicodelia brasileira": [
+    "rock",
+    "world"
+  ],
+  "leipzig indie": [
+    "rock",
+    "pop"
+  ],
+  "mexican edm": [
+    "edm"
+  ],
+  "japanese math rock": [
+    "rock"
+  ],
+  "bubble trance": [
+    "edm",
+    "electronica"
+  ],
+  "lund indie": [
+    "rock",
+    "pop"
+  ],
+  "vaporwave": [
+    "electronica"
+  ],
+  "cuban rumba": [
+    "world",
+    "folk"
+  ],
+  "2-step": [
+    "edm",
+    "electronica"
+  ],
+  "cello ensemble": [
+    "classical"
+  ],
+  "scottish jazz": [
+    "jazz",
+    "world"
+  ],
+  "doom metal": [
+    "metal"
+  ],
+  "okc indie": [
+    "rock",
+    "pop"
+  ],
+  "japanese vtuber": [
+    "pop",
+    "world"
+  ],
+  "edmonton indie": [
+    "rock",
+    "pop"
+  ],
+  "german opera": [
+    "classical",
+    "opera"
+  ],
+  "ngoni": [
+    "world",
+    "folk"
+  ],
+  "folklore peruano": [
+    "folk",
+    "world"
+  ],
+  "uk metalcore": [
+    "metal"
+  ],
+  "lovers rock": [
+    "reggae"
+  ],
+  "northern irish indie": [
+    "rock"
+  ],
+  "kansai indie": [
+    "rock",
+    "pop"
+  ],
+  "tropicalia": [
+    "world",
+    "rock",
+    "pop",
+    "folk"
+  ],
+  "violao classico": [
+    "classical"
+  ],
+  "waiata mo tamariki": [
+    "children's music"
+  ],
+  "spanish modern rock": [
+    "rock",
+    "world"
+  ],
+  "jump blues": [
+    "blues",
+    "r&b"
+  ],
+  "redneck": [
+    "country"
+  ],
+  "contra dance": [
+    "folk"
+  ],
+  "afrobeat brasileiro": [
+    "world",
+    "funk",
+    "jazz"
+  ],
+  "psicodelia brasileira": [
+    "rock",
+    "world"
+  ],
+  "indian instrumental": [
+    "classical",
+    "world"
+  ],
+  "icelandic punk": [
+    "rock"
+  ],
+  "japanese old school hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "totalism": [
+    "classical"
+  ],
+  "talentkonkurrence": [],
+  "gay chorus": [
+    "classical",
+    "opera",
+    "gospel",
+    "pop"
+  ],
+  "rap uruguayo": [
+    "hip hop",
+    "rap"
+  ],
+  "chattanooga indie": [
+    "rock",
+    "pop"
+  ],
+  "mumbai indie": [
+    "world",
+    "rock",
+    "pop"
+  ],
+  "experimental house": [
+    "edm",
+    "electronica"
+  ],
+  "progressive deathcore": [
+    "metal"
+  ],
+  "kids hip hop": [
+    "children's music",
+    "hip hop"
+  ],
+  "northern irish punk": [
+    "rock"
+  ],
+  "korean city pop": [
+    "pop",
+    "funk",
+    "r&b",
+    "jazz"
+  ],
+  "austin metal": [
+    "metal"
+  ],
+  "calgary indie": [
+    "rock",
+    "pop"
+  ],
+  "afro-funk": [
+    "funk",
+    "world"
+  ],
+  "spanish indie pop": [
+    "pop",
+    "world"
+  ],
+  "english renaissance": [
+    "classical"
+  ],
+  "bleep techno": [
+    "edm",
+    "electronica"
+  ],
+  "oc indie": [
+    "rock",
+    "pop"
+  ],
+  "serialism": [
+    "classical"
+  ],
+  "swedish underground rap": [
+    "rap",
+    "hip hop"
+  ],
+  "slushwave": [
+    "electronica",
+    "pop"
+  ],
+  "bases de freestyle": [
+    "hip hop",
+    "rap"
+  ],
+  "string folk": [
+    "folk"
+  ],
+  "gamecore": [
+    "soundtrack",
+    "electronica",
+    "edm"
+  ],
+  "speed garage": [
+    "edm",
+    "electronica"
+  ],
+  "brazilian bass": [
+    "edm",
+    "electronica"
+  ],
+  "experimental poetry": [
+    "folk"
+  ],
+  "rap conciencia": [
+    "rap",
+    "hip hop"
+  ],
+  "wyoming roots": [
+    "country",
+    "folk"
+  ],
+  "dutch experimental": [
+    "world"
+  ],
+  "christian dance": [
+    "gospel",
+    "edm"
+  ],
+  "nuevo folklore mexicano": [
+    "folk",
+    "world"
+  ],
+  "icelandic jazz": [
+    "jazz",
+    "world"
+  ],
+  "cardiff indie": [
+    "rock",
+    "pop"
+  ],
+  "breakcore": [
+    "edm",
+    "electronica"
+  ],
+  "guitarra clasica": [
+    "classical"
+  ],
+  "balkan classical piano": [
+    "classical",
+    "world"
+  ],
+  "kizomba antigas": [
+    "world"
+  ],
+  "thai folk": [
+    "folk",
+    "world"
+  ],
+  "turkish alternative rock": [
+    "rock",
+    "world"
+  ],
+  "indie emo": [
+    "rock"
+  ],
+  "oslo indie": [
+    "rock",
+    "pop"
+  ],
+  "chinese idol pop": [
+    "pop",
+    "world"
+  ],
+  "australian comedy": [
+    "comedy"
+  ],
+  "ohio indie": [
+    "rock"
+  ],
+  "albanian pop": [
+    "pop",
+    "world"
+  ],
+  "brass quintet": [
+    "classical"
+  ],
+  "finnish experimental": [
+    "world"
+  ],
+  "qawwali": [
+    "world",
+    "folk"
+  ],
+  "classic afrobeat": [
+    "funk",
+    "jazz",
+    "world"
+  ],
+  "covertrance": [
+    "edm",
+    "electronica"
+  ],
+  "rap baiano": [
+    "rap",
+    "hip hop"
+  ],
+  "dutch americana": [
+    "folk",
+    "country"
+  ],
+  "taiwan classical performance": [
+    "classical",
+    "world"
+  ],
+  "fictitious orchestra": [
+    "classical",
+    "soundtrack"
+  ],
+  "japanese celtic": [
+    "world",
+    "folk"
+  ],
+  "ukrainian experimental": [
+    "world",
+    "electronica"
+  ],
+  "mexican electronic": [
+    "electronica",
+    "world"
+  ],
+  "poetry": [],
+  "5th gen k-pop": [
+    "pop"
+  ],
+  "dublin indie": [
+    "rock"
+  ],
+  "rosary": [
+    "gospel"
+  ],
+  "morelos indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "musica chihuahuense": [
+    "folk",
+    "world"
+  ],
+  "italian contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "new mexico music": [
+    "folk",
+    "country",
+    "world"
+  ],
+  "zurich indie": [
+    "rock",
+    "pop"
+  ],
+  "beatboxing": [
+    "hip hop",
+    "rap"
+  ],
+  "pop nacional antigas": [
+    "pop",
+    "world"
+  ],
+  "italo house": [
+    "edm",
+    "electronica"
+  ],
+  "icelandic black metal": [
+    "metal"
+  ],
+  "reggaeton chileno": [
+    "reggae",
+    "hip hop"
+  ],
+  "zambian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "carnaval cadiz": [
+    "world",
+    "folk"
+  ],
+  "utopian virtual": [
+    "electronica",
+    "new age"
+  ],
+  "bluegrass gospel": [
+    "country",
+    "folk",
+    "gospel"
+  ],
+  "moog": [
+    "electronica",
+    "edm",
+    "new age"
+  ],
+  "rock": [],
+  "modern dream pop": [
+    "pop",
+    "rock"
+  ],
+  "nu metal": [
+    "metal",
+    "hip hop",
+    "rap",
+    "rock",
+    "funk"
+  ],
+  "deep euro house": [
+    "edm",
+    "electronica"
+  ],
+  "country road": [
+    "country"
+  ],
+  "ska jazz": [
+    "jazz",
+    "reggae"
+  ],
+  "hindustani instrumental": [
+    "classical",
+    "world"
+  ],
+  "detroit indie": [
+    "rock"
+  ],
+  "acoustic guitar cover": [
+    "folk",
+    "pop",
+    "rock",
+    "country"
+  ],
+  "american post-rock": [
+    "rock"
+  ],
+  "jazz guitar": [
+    "jazz"
+  ],
+  "metalcore": [
+    "metal"
+  ],
+  "modern rock": [
+    "rock"
+  ],
+  "afro r&b": [
+    "r&b",
+    "world"
+  ],
+  "rhode island rap": [
+    "rap",
+    "hip hop"
+  ],
+  "brooklyn indie": [
+    "rock",
+    "pop"
+  ],
+  "indie rock": [
+    "rock"
+  ],
+  "drum and bass": [
+    "edm",
+    "electronica"
+  ],
+  "chill pop": [
+    "pop",
+    "electronica"
+  ],
+  "new rave": [
+    "electronica",
+    "rock",
+    "edm"
+  ],
+  "jangle pop": [
+    "pop",
+    "rock"
+  ],
+  "boom bap espanol": [
+    "hip hop",
+    "rap"
+  ],
+  "glitch": [
+    "electronica"
+  ],
+  "memphis hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "meme rap": [
+    "rap",
+    "hip hop",
+    "comedy"
+  ],
+  "indie r&b": [
+    "r&b"
+  ],
+  "escape room": [],
+  "german classical piano": [
+    "classical"
+  ],
+  "danish rock": [
+    "rock"
+  ],
+  "psychedelic pop": [
+    "pop",
+    "rock"
+  ],
+  "minnesota hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "solo wave": [
+    "edm",
+    "electronica"
+  ],
+  "nz folk": [
+    "folk",
+    "world"
+  ],
+  "drill": [
+    "hip hop",
+    "rap"
+  ],
+  "psych gaze": [
+    "rock",
+    "pop"
+  ],
+  "acoustic pop": [
+    "pop",
+    "folk"
+  ],
+  "cook islands pop": [
+    "pop",
+    "world"
+  ],
+  "kizomba": [
+    "world"
+  ],
+  "modern indie pop": [
+    "pop"
+  ],
+  "wind symphony": [
+    "classical"
+  ],
+  "marimba": [
+    "classical",
+    "jazz",
+    "folk",
+    "world"
+  ],
+  "bossa nova": [
+    "jazz",
+    "world"
+  ],
+  "polish indie": [
+    "rock",
+    "pop"
+  ],
+  "belgian jazz": [
+    "jazz"
+  ],
+  "gospel r&b": [
+    "gospel",
+    "r&b"
+  ],
+  "japanese girl punk": [
+    "rock",
+    "world"
+  ],
+  "ambient techno": [
+    "electronica",
+    "edm"
+  ],
+  "deep underground hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "austin singer-songwriter": [
+    "folk",
+    "country"
+  ],
+  "danish metal": [
+    "metal"
+  ],
+  "arab folk": [
+    "folk",
+    "world"
+  ],
+  "cedm": [
+    "edm",
+    "gospel"
+  ],
+  "doomgaze": [
+    "metal",
+    "rock"
+  ],
+  "sophisti-pop": [
+    "pop",
+    "jazz",
+    "soul"
+  ],
+  "chill house": [
+    "edm",
+    "electronica"
+  ],
+  "kora": [
+    "world",
+    "folk"
+  ],
+  "darksynth": [
+    "edm",
+    "electronica"
+  ],
+  "boogie-woogie": [
+    "blues",
+    "jazz"
+  ],
+  "canadian indigenous music": [
+    "world",
+    "folk"
+  ],
+  "chicago house": [
+    "edm",
+    "electronica"
+  ],
+  "italian soundtrack": [
+    "soundtrack"
+  ],
+  "classical mandolin": [
+    "classical"
+  ],
+  "dream pop": [
+    "pop",
+    "rock"
+  ],
+  "cantautora mexicana": [
+    "folk",
+    "world"
+  ],
+  "t-pop": [
+    "pop",
+    "world"
+  ],
+  "channel islands indie": [
+    "rock",
+    "pop"
+  ],
+  "new orleans jazz": [
+    "jazz"
+  ],
+  "texas country": [
+    "country"
+  ],
+  "trap funk": [
+    "hip hop",
+    "funk"
+  ],
+  "indonesian indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "oriental metal": [
+    "metal",
+    "world"
+  ],
+  "plugg": [
+    "hip hop",
+    "rap"
+  ],
+  "chamber choir": [
+    "classical"
+  ],
+  "canadian comedy": [
+    "comedy"
+  ],
+  "comedy rock": [
+    "comedy",
+    "rock"
+  ],
+  "norwegian rock": [
+    "rock"
+  ],
+  "athens indie": [
+    "rock"
+  ],
+  "norwegian psychedelic": [
+    "rock",
+    "world"
+  ],
+  "panamanian pop": [
+    "pop",
+    "world"
+  ],
+  "finnish edm": [
+    "edm",
+    "electronica"
+  ],
+  "rap congolais": [
+    "rap",
+    "world"
+  ],
+  "auckland indie": [
+    "rock",
+    "pop"
+  ],
+  "symphonic power metal": [
+    "metal",
+    "classical"
+  ],
+  "ethio-jazz": [
+    "jazz",
+    "world"
+  ],
+  "charlotte nc indie": [
+    "rock"
+  ],
+  "string duo": [
+    "classical"
+  ],
+  "scottish indie": [
+    "rock"
+  ],
+  "swedish progressive metal": [
+    "metal"
+  ],
+  "tanzanian hip hop": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "bluegrass fiddle": [
+    "country",
+    "folk"
+  ],
+  "japanese underground rap": [
+    "hip hop",
+    "rap"
+  ],
+  "sydney indie": [
+    "rock",
+    "pop"
+  ],
+  "glitch ambient": [
+    "electronica",
+    "new age"
+  ],
+  "acoustic blues": [
+    "blues"
+  ],
+  "vintage hollywood": [
+    "soundtrack",
+    "classical"
+  ],
+  "dark jazz": [
+    "jazz",
+    "electronica"
+  ],
+  "vegas indie": [
+    "rock",
+    "pop"
+  ],
+  "northern soul": [
+    "soul",
+    "r&b"
+  ],
+  "world devotional": [
+    "world",
+    "gospel"
+  ],
+  "reggae rock": [
+    "reggae",
+    "rock"
+  ],
+  "social media pop": [
+    "pop"
+  ],
+  "exotica": [
+    "world",
+    "jazz",
+    "pop"
+  ],
+  "tagalog worship": [
+    "gospel"
+  ],
+  "malawian pop": [
+    "pop",
+    "world"
+  ],
+  "bass music": [
+    "edm",
+    "electronica"
+  ],
+  "mexican indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "italo dance": [
+    "edm",
+    "electronica"
+  ],
+  "finnish pop": [
+    "pop"
+  ],
+  "musica antigua": [
+    "classical"
+  ],
+  "rock drums": [
+    "rock"
+  ],
+  "barbadian pop": [
+    "pop",
+    "world"
+  ],
+  "psychedelic jazz fusion": [
+    "jazz",
+    "rock"
+  ],
+  "maltese pop": [
+    "pop",
+    "world"
+  ],
+  "proto-metal": [
+    "metal",
+    "rock",
+    "blues"
+  ],
+  "canadian post-rock": [
+    "rock"
+  ],
+  "bahamian pop": [
+    "pop",
+    "world"
+  ],
+  "trap beats": [
+    "hip hop",
+    "rap",
+    "edm",
+    "electronica"
+  ],
+  "klezmer": [
+    "folk",
+    "world"
+  ],
+  "c-pop": [
+    "pop",
+    "world"
+  ],
+  "classical oboe": [
+    "classical"
+  ],
+  "chamber folk": [
+    "folk",
+    "classical"
+  ],
+  "indian edm": [
+    "edm",
+    "world"
+  ],
+  "spanish folk rock": [
+    "folk",
+    "rock"
+  ],
+  "brazilian house": [
+    "edm",
+    "electronica"
+  ],
+  "bubblegum dance": [
+    "pop",
+    "edm",
+    "electronica"
+  ],
+  "harlem hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "delaware indie": [
+    "rock",
+    "pop"
+  ],
+  "hawaiian hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "south carolina hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "latino comedy": [
+    "comedy",
+    "world"
+  ],
+  "dominican indie": [
+    "pop",
+    "rock",
+    "world"
+  ],
+  "dusseldorf electronic": [
+    "electronica"
+  ],
+  "zenonesque": [
+    "new age",
+    "electronica"
+  ],
+  "nova musica pernambucana": [
+    "world"
+  ],
+  "balkan brass": [
+    "world",
+    "folk"
+  ],
+  "traditional bluegrass": [
+    "country",
+    "folk"
+  ],
+  "canadian post-punk": [
+    "rock"
+  ],
+  "gospel blues": [
+    "blues",
+    "gospel"
+  ],
+  "quatuor a cordes": [
+    "classical"
+  ],
+  "cowpunk": [
+    "country",
+    "rock"
+  ],
+  "south african trap": [
+    "hip hop",
+    "rap"
+  ],
+  "slack-key guitar": [
+    "folk",
+    "world"
+  ],
+  "comic metal": [
+    "metal",
+    "comedy"
+  ],
+  "canadian black metal": [
+    "metal"
+  ],
+  "ramonescore": [
+    "rock"
+  ],
+  "pet calming": [
+    "new age",
+    "classical"
+  ],
+  "cha-cha-cha": [
+    "world"
+  ],
+  "israeli folk": [
+    "folk",
+    "world"
+  ],
+  "atlanta metal": [
+    "metal"
+  ],
+  "finnish contemporary classical": [
+    "classical"
+  ],
+  "nz metal": [
+    "metal"
+  ],
+  "mexican hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "classical piano duo": [
+    "classical"
+  ],
+  "canadian ccm": [
+    "gospel"
+  ],
+  "talentkonkurranse": [],
+  "hip-hop experimental": [
+    "hip hop",
+    "rap"
+  ],
+  "maine hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "microtonal": [
+    "classical",
+    "electronica",
+    "new age",
+    "jazz",
+    "world"
+  ],
+  "dunedin indie": [
+    "rock",
+    "pop"
+  ],
+  "isle of wight indie": [
+    "rock",
+    "pop"
+  ],
+  "deep freestyle": [
+    "edm",
+    "electronica"
+  ],
+  "japanese jazztronica": [
+    "jazz",
+    "electronica"
+  ],
+  "rally house": [
+    "edm",
+    "electronica"
+  ],
+  "sitar": [
+    "classical",
+    "world"
+  ],
+  "synthesizer": [
+    "edm",
+    "electronica"
+  ],
+  "trap mexicano": [
+    "hip hop",
+    "rap"
+  ],
+  "hong kong indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "minimal dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "hard alternative": [
+    "rock"
+  ],
+  "gothenburg metal": [
+    "metal"
+  ],
+  "choro contemporaneo": [
+    "world",
+    "folk"
+  ],
+  "ska argentino": [
+    "reggae",
+    "rock",
+    "world"
+  ],
+  "northumbrian folk": [
+    "folk"
+  ],
+  "pop electronico": [
+    "pop",
+    "electronica"
+  ],
+  "nederpop": [
+    "pop"
+  ],
+  "kenyan alternative": [
+    "rock",
+    "world"
+  ],
+  "chillsynth": [
+    "electronica",
+    "new age"
+  ],
+  "serbian metal": [
+    "metal",
+    "world"
+  ],
+  "chutney": [
+    "world",
+    "folk"
+  ],
+  "8-bit": [
+    "electronica"
+  ],
+  "vietnamese singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "manele": [
+    "pop",
+    "world",
+    "folk"
+  ],
+  "deep new wave": [
+    "rock",
+    "pop",
+    "electronica"
+  ],
+  "football": [
+    "pop",
+    "soundtrack"
+  ],
+  "indian percussion": [
+    "world",
+    "classical"
+  ],
+  "jazz mexicano": [
+    "jazz",
+    "world"
+  ],
+  "norwegian blues": [
+    "blues"
+  ],
+  "hakkapop": [
+    "pop",
+    "world"
+  ],
+  "swazi pop": [
+    "pop",
+    "world"
+  ],
+  "essex indie": [
+    "rock",
+    "pop"
+  ],
+  "korean underground rap": [
+    "rap",
+    "hip hop"
+  ],
+  "korean experimental": [
+    "electronica",
+    "world",
+    "classical"
+  ],
+  "slamming deathcore": [
+    "metal"
+  ],
+  "kenyan drill": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "australian indigenous hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "melodic groove metal": [
+    "metal"
+  ],
+  "death metal": [
+    "metal"
+  ],
+  "background piano": [
+    "classical",
+    "new age",
+    "soundtrack"
+  ],
+  "edm": [],
+  "steampunk": [
+    "folk",
+    "rock",
+    "electronica"
+  ],
+  "chicago rap": [
+    "rap",
+    "hip hop"
+  ],
+  "early modern classical": [
+    "classical"
+  ],
+  "queens hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "melodic dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "baroque ensemble": [
+    "classical"
+  ],
+  "aussietronica": [
+    "edm",
+    "electronica"
+  ],
+  "electronic rock": [
+    "rock",
+    "electronica"
+  ],
+  "sarangi": [
+    "classical",
+    "world"
+  ],
+  "uk hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "english indie rock": [
+    "rock"
+  ],
+  "australian indie": [
+    "rock",
+    "pop"
+  ],
+  "instrumental post-rock": [
+    "rock"
+  ],
+  "uk pop punk": [
+    "pop",
+    "rock"
+  ],
+  "big band": [
+    "jazz"
+  ],
+  "modern alternative pop": [
+    "pop",
+    "rock"
+  ],
+  "electro-pop francais": [
+    "pop",
+    "electronica"
+  ],
+  "german romanticism": [
+    "classical"
+  ],
+  "modern indie folk": [
+    "folk"
+  ],
+  "sad lo-fi": [
+    "electronica",
+    "hip hop"
+  ],
+  "dance-punk": [
+    "rock",
+    "electronica",
+    "edm"
+  ],
+  "malian blues": [
+    "blues",
+    "world"
+  ],
+  "new wave": [
+    "rock",
+    "pop",
+    "electronica"
+  ],
+  "adult standards": [
+    "pop",
+    "jazz"
+  ],
+  "environmental": [
+    "new age"
+  ],
+  "scottish electronic": [
+    "electronica",
+    "world"
+  ],
+  "garage pop": [
+    "rock",
+    "pop"
+  ],
+  "canadian punk": [
+    "rock"
+  ],
+  "r&b francais": [
+    "r&b"
+  ],
+  "british indie rock": [
+    "rock"
+  ],
+  "hel": [],
+  "montana roots": [
+    "country",
+    "folk"
+  ],
+  "milwaukee indie": [
+    "rock",
+    "pop"
+  ],
+  "bass trap": [
+    "hip hop",
+    "rap",
+    "edm",
+    "electronica"
+  ],
+  "water": [],
+  "trap queen": [
+    "hip hop",
+    "rap"
+  ],
+  "psychedelic soul": [
+    "soul",
+    "rock"
+  ],
+  "pacific islands pop": [
+    "pop",
+    "world"
+  ],
+  "dixieland": [
+    "jazz"
+  ],
+  "japanese experimental": [
+    "electronica",
+    "world"
+  ],
+  "japanese indie pop": [
+    "pop",
+    "world"
+  ],
+  "funky house": [
+    "edm",
+    "electronica",
+    "funk"
+  ],
+  "australian post-rock": [
+    "rock"
+  ],
+  "action rock": [
+    "rock"
+  ],
+  "k-pop": [
+    "pop",
+    "edm",
+    "electronica",
+    "r&b",
+    "hip hop"
+  ],
+  "melodic metalcore": [
+    "metal"
+  ],
+  "dutch r&b": [
+    "r&b",
+    "world"
+  ],
+  "strut": [
+    "funk",
+    "soul",
+    "world",
+    "electronica",
+    "reggae"
+  ],
+  "southern americana": [
+    "country",
+    "folk",
+    "blues",
+    "rock"
+  ],
+  "norteno": [
+    "folk",
+    "world"
+  ],
+  "nz electronic": [
+    "edm",
+    "electronica"
+  ],
+  "gbvfi": [],
+  "gregorian dance": [
+    "classical",
+    "world"
+  ],
+  "abstract": [
+    "electronica",
+    "jazz",
+    "classical",
+    "new age"
+  ],
+  "scottish folk": [
+    "folk",
+    "world"
+  ],
+  "folklore argentino": [
+    "folk",
+    "world"
+  ],
+  "folkmusik": [
+    "folk"
+  ],
+  "chopped and screwed": [
+    "hip hop",
+    "rap"
+  ],
+  "afghan pop": [
+    "pop",
+    "world"
+  ],
+  "j-poprock": [
+    "pop",
+    "rock"
+  ],
+  "queer country": [
+    "country"
+  ],
+  "german renaissance": [
+    "classical"
+  ],
+  "japanese chillhop": [
+    "hip hop",
+    "electronica"
+  ],
+  "alabama indie": [
+    "rock"
+  ],
+  "czech hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "austin americana": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "kleine hoerspiel": [
+    "children's music"
+  ],
+  "corridos tumbados": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "sad sierreno": [
+    "folk",
+    "world"
+  ],
+  "thai indie pop": [
+    "pop",
+    "world"
+  ],
+  "canzone napoletana": [
+    "folk",
+    "world"
+  ],
+  "turntablism": [
+    "hip hop",
+    "electronica"
+  ],
+  "bandoneon": [
+    "world",
+    "folk"
+  ],
+  "deep groove house": [
+    "edm",
+    "electronica"
+  ],
+  "classic canadian rock": [
+    "rock"
+  ],
+  "metal": [],
+  "red dirt": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "victoria bc indie": [
+    "rock",
+    "pop"
+  ],
+  "mindfulness": [
+    "new age"
+  ],
+  "big beat": [
+    "edm",
+    "electronica"
+  ],
+  "breakbeat": [
+    "edm",
+    "electronica"
+  ],
+  "comedy rap": [
+    "comedy",
+    "rap"
+  ],
+  "korean instrumental": [
+    "world"
+  ],
+  "nz indie": [
+    "rock",
+    "pop"
+  ],
+  "nordic post-rock": [
+    "rock"
+  ],
+  "electro latino": [
+    "edm",
+    "electronica",
+    "world"
+  ],
+  "guitarra argentina": [
+    "folk",
+    "world"
+  ],
+  "avant-garde jazz": [
+    "jazz"
+  ],
+  "chicano rap": [
+    "rap",
+    "hip hop"
+  ],
+  "french indie folk": [
+    "folk",
+    "world"
+  ],
+  "entehno": [
+    "folk",
+    "classical",
+    "world"
+  ],
+  "griot": [
+    "world",
+    "folk"
+  ],
+  "new jersey underground rap": [
+    "hip hop",
+    "rap"
+  ],
+  "irish neo-traditional": [
+    "folk",
+    "world"
+  ],
+  "atlanta punk": [
+    "rock"
+  ],
+  "spacewave": [
+    "electronica",
+    "new age"
+  ],
+  "christian lo-fi": [
+    "gospel",
+    "hip hop",
+    "electronica"
+  ],
+  "modern hard rock": [
+    "rock"
+  ],
+  "japanese piano": [
+    "classical",
+    "new age",
+    "world"
+  ],
+  "argentine indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "baroque singing": [
+    "classical",
+    "opera"
+  ],
+  "medway sound": [
+    "rock"
+  ],
+  "french opera": [
+    "opera",
+    "classical"
+  ],
+  "funk pop": [
+    "funk",
+    "pop"
+  ],
+  "birmingham hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "traditional british folk": [
+    "folk"
+  ],
+  "pittsburgh rock": [
+    "rock"
+  ],
+  "balafon": [
+    "world",
+    "folk"
+  ],
+  "memphis americana": [
+    "blues",
+    "country",
+    "folk"
+  ],
+  "yemeni pop": [
+    "pop",
+    "world"
+  ],
+  "yodeling": [
+    "folk",
+    "country",
+    "world"
+  ],
+  "dark clubbing": [
+    "edm",
+    "electronica"
+  ],
+  "french techno": [
+    "edm",
+    "electronica"
+  ],
+  "ye ye": [
+    "pop"
+  ],
+  "canadian latin": [
+    "world"
+  ],
+  "nashville hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "french dnb": [
+    "edm",
+    "electronica"
+  ],
+  "korean classical piano": [
+    "classical",
+    "world"
+  ],
+  "vgm remix": [
+    "edm",
+    "electronica",
+    "soundtrack"
+  ],
+  "nottingham hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "idol": [
+    "pop"
+  ],
+  "novelty": [
+    "comedy",
+    "children's music"
+  ],
+  "idaho indie": [
+    "rock",
+    "pop"
+  ],
+  "palm wine guitar": [
+    "folk",
+    "world"
+  ],
+  "samba-enredo": [
+    "world",
+    "folk"
+  ],
+  "acousmatic": [
+    "classical",
+    "electronica"
+  ],
+  "jazz catala": [
+    "jazz",
+    "world"
+  ],
+  "dark techno": [
+    "edm",
+    "electronica"
+  ],
+  "deep pop edm": [
+    "pop",
+    "edm"
+  ],
+  "classic j-rock": [
+    "rock"
+  ],
+  "desi hip hop": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "modern psychedelic folk": [
+    "folk",
+    "rock"
+  ],
+  "chinese audiophile": [
+    "world"
+  ],
+  "baton rouge indie": [
+    "rock",
+    "pop"
+  ],
+  "russian techno": [
+    "edm",
+    "electronica"
+  ],
+  "modern swing": [
+    "jazz"
+  ],
+  "jazz rock": [
+    "jazz",
+    "rock"
+  ],
+  "tape music": [
+    "electronica",
+    "classical"
+  ],
+  "german choir": [
+    "classical",
+    "world"
+  ],
+  "venezuelan rock": [
+    "rock",
+    "world"
+  ],
+  "experimental guitar": [
+    "rock",
+    "jazz",
+    "classical",
+    "electronica"
+  ],
+  "italian metal": [
+    "metal"
+  ],
+  "italian power metal": [
+    "metal"
+  ],
+  "indonesian hip hop": [
+    "hip hop",
+    "rap",
+    "world"
+  ],
+  "brazilian percussion": [
+    "world"
+  ],
+  "experimental techno": [
+    "edm",
+    "electronica"
+  ],
+  "progressive trance house": [
+    "edm",
+    "electronica"
+  ],
+  "turkish folk": [
+    "folk",
+    "world"
+  ],
+  "dominican pop": [
+    "pop",
+    "world"
+  ],
+  "r&b argentino": [
+    "r&b"
+  ],
+  "neo grime": [
+    "hip hop",
+    "rap",
+    "electronica"
+  ],
+  "svensk progg": [
+    "rock",
+    "folk"
+  ],
+  "reparto": [
+    "soundtrack"
+  ],
+  "slovak pop": [
+    "pop",
+    "world"
+  ],
+  "deep idm": [
+    "electronica",
+    "edm"
+  ],
+  "old school highlife": [
+    "world"
+  ],
+  "south african hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "rap kreyol": [
+    "rap",
+    "hip hop"
+  ],
+  "russian punk": [
+    "rock",
+    "world"
+  ],
+  "prog metal": [
+    "metal"
+  ],
+  "ambient house": [
+    "edm",
+    "electronica"
+  ],
+  "swedish metalcore": [
+    "metal"
+  ],
+  "swiss hip hop": [
+    "hip hop"
+  ],
+  "musica per bambini": [
+    "children's music"
+  ],
+  "hardvapour": [
+    "edm",
+    "electronica"
+  ],
+  "burundian pop": [
+    "pop",
+    "world"
+  ],
+  "modern salsa": [
+    "world"
+  ],
+  "brutal death metal": [
+    "metal"
+  ],
+  "dissonant death metal": [
+    "metal"
+  ],
+  "elektropunk": [
+    "electronica",
+    "rock"
+  ],
+  "milan indie": [
+    "rock",
+    "pop"
+  ],
+  "hare krishna": [
+    "world"
+  ],
+  "funk mandelao": [
+    "funk"
+  ],
+  "vintage swedish pop": [
+    "pop",
+    "world"
+  ],
+  "breaks": [
+    "edm",
+    "electronica"
+  ],
+  "rap lyonnais": [
+    "rap",
+    "hip hop"
+  ],
+  "wyoming indie": [
+    "rock"
+  ],
+  "alberta country": [
+    "country"
+  ],
+  "bisaya rap": [
+    "rap",
+    "hip hop"
+  ],
+  "dansktop": [
+    "pop",
+    "world"
+  ],
+  "polish experimental electronic": [
+    "electronica"
+  ],
+  "neo-pagan": [
+    "new age",
+    "folk",
+    "world"
+  ],
+  "musique peule": [
+    "world",
+    "folk"
+  ],
+  "trap catala": [
+    "hip hop",
+    "rap"
+  ],
+  "528hz": [
+    "new age"
+  ],
+  "kansas hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "dutch rock": [
+    "rock"
+  ],
+  "afro house": [
+    "edm",
+    "world"
+  ],
+  "medieval ensemble": [
+    "classical",
+    "world"
+  ],
+  "musica potiguar": [
+    "world",
+    "folk"
+  ],
+  "russian dnb": [
+    "edm",
+    "electronica"
+  ],
+  "italo disco": [
+    "edm",
+    "electronica",
+    "pop"
+  ],
+  "german pagan metal": [
+    "metal",
+    "folk"
+  ],
+  "wagnerian singing": [
+    "opera",
+    "classical"
+  ],
+  "british comedy": [
+    "comedy"
+  ],
+  "caucasian classical": [
+    "classical",
+    "world"
+  ],
+  "finnish modern jazz": [
+    "jazz",
+    "world"
+  ],
+  "indie viet": [
+    "world",
+    "rock",
+    "pop",
+    "folk",
+    "electronica"
+  ],
+  "tampa indie": [
+    "rock",
+    "pop"
+  ],
+  "persian neo-traditional": [
+    "folk",
+    "world"
+  ],
+  "kompa gouyad": [
+    "world"
+  ],
+  "rap mocambicana": [
+    "rap",
+    "world"
+  ],
+  "indonesian lo-fi pop": [
+    "pop",
+    "world"
+  ],
+  "nz jazz": [
+    "jazz"
+  ],
+  "malian traditional": [
+    "world",
+    "folk"
+  ],
+  "italian experimental": [
+    "world"
+  ],
+  "swancore": [
+    "metal",
+    "rock"
+  ],
+  "rumba catalana": [
+    "world",
+    "folk"
+  ],
+  "japanese ska": [
+    "reggae",
+    "world"
+  ],
+  "geek rock": [
+    "rock"
+  ],
+  "synth prog": [
+    "rock",
+    "electronica"
+  ],
+  "alt-idol": [
+    "pop",
+    "rock",
+    "electronica"
+  ],
+  "piano worship": [
+    "gospel"
+  ],
+  "trap colombiano": [
+    "hip hop",
+    "rap"
+  ],
+  "country boogie": [
+    "blues",
+    "country"
+  ],
+  "epic doom": [
+    "metal"
+  ],
+  "classical": [],
+  "nyc pop": [
+    "pop"
+  ],
+  "trap latino": [
+    "hip hop",
+    "rap"
+  ],
+  "neo-classical": [
+    "classical"
+  ],
+  "folk": [],
+  "new england americana": [
+    "folk",
+    "country"
+  ],
+  "house": [
+    "edm",
+    "electronica"
+  ],
+  "dancehall queen": [
+    "reggae",
+    "world"
+  ],
+  "british singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "canadian indie folk": [
+    "folk"
+  ],
+  "indie punk": [
+    "rock"
+  ],
+  "stride": [
+    "jazz"
+  ],
+  "vintage jazz": [
+    "jazz"
+  ],
+  "cali rap": [
+    "hip hop",
+    "rap"
+  ],
+  "baroque pop": [
+    "classical",
+    "pop"
+  ],
+  "slacker rock": [
+    "rock"
+  ],
+  "metropopolis": [
+    "electronica",
+    "pop"
+  ],
+  "jazz funk": [
+    "jazz",
+    "funk"
+  ],
+  "contemporary classical": [
+    "classical"
+  ],
+  "afro psych": [
+    "world",
+    "rock"
+  ],
+  "abstract hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "celtic punk": [
+    "folk",
+    "rock",
+    "world"
+  ],
+  "indie pop": [
+    "pop"
+  ],
+  "canadian contemporary r&b": [
+    "r&b"
+  ],
+  "indie garage rock": [
+    "rock"
+  ],
+  "lawrence ks indie": [
+    "rock"
+  ],
+  "prepared piano": [
+    "classical"
+  ],
+  "minimal dnb": [
+    "edm",
+    "electronica"
+  ],
+  "israeli singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "st louis rap": [
+    "rap",
+    "hip hop"
+  ],
+  "glam rock": [
+    "rock"
+  ],
+  "weirdcore": [
+    "electronica",
+    "new age"
+  ],
+  "german house": [
+    "edm",
+    "electronica"
+  ],
+  "la indie": [
+    "rock",
+    "pop"
+  ],
+  "modern folk rock": [
+    "folk",
+    "rock"
+  ],
+  "tin pan alley": [
+    "pop"
+  ],
+  "fado instrumental": [
+    "folk",
+    "world"
+  ],
+  "portuguese rock": [
+    "rock"
+  ],
+  "neue deutsche harte": [
+    "metal",
+    "rock"
+  ],
+  "australian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "gypsy jazz": [
+    "jazz",
+    "world"
+  ],
+  "post-metal": [
+    "metal",
+    "rock"
+  ],
+  "buffalo ny indie": [
+    "rock",
+    "pop"
+  ],
+  "pop argentino": [
+    "pop",
+    "world"
+  ],
+  "west coast rap": [
+    "rap",
+    "hip hop"
+  ],
+  "scam rap": [
+    "hip hop",
+    "rap"
+  ],
+  "indie poptimism": [
+    "pop"
+  ],
+  "italian renaissance": [
+    "classical"
+  ],
+  "experimental jazz": [
+    "jazz"
+  ],
+  "australian indigenous music": [
+    "world",
+    "folk"
+  ],
+  "alternative americana": [
+    "folk",
+    "country",
+    "rock"
+  ],
+  "rhode island indie": [
+    "rock"
+  ],
+  "downtempo bass": [
+    "edm",
+    "electronica"
+  ],
+  "melodic rap": [
+    "hip hop",
+    "rap"
+  ],
+  "cool jazz": [
+    "jazz"
+  ],
+  "canadian trap": [
+    "hip hop",
+    "rap"
+  ],
+  "motown": [
+    "soul",
+    "r&b",
+    "pop"
+  ],
+  "miami hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "pop urbaine": [
+    "pop",
+    "r&b"
+  ],
+  "rap conscient": [
+    "rap",
+    "hip hop"
+  ],
+  "norwegian experimental": [
+    "electronica",
+    "classical",
+    "rock"
+  ],
+  "chicago soul": [
+    "soul",
+    "r&b"
+  ],
+  "german jazz": [
+    "jazz"
+  ],
+  "bedroom pop": [
+    "pop"
+  ],
+  "japanese punk rock": [
+    "rock",
+    "world"
+  ],
+  "new orleans indie": [
+    "rock",
+    "pop"
+  ],
+  "milwaukee hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "sound art": [
+    "new age",
+    "electronica",
+    "classical"
+  ],
+  "girl group": [
+    "pop",
+    "r&b",
+    "soul"
+  ],
+  "dark r&b": [
+    "r&b"
+  ],
+  "latinx alternative": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "london indie": [
+    "rock"
+  ],
+  "north carolina hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "eurodance": [
+    "edm",
+    "electronica",
+    "pop"
+  ],
+  "cartoon": [
+    "children's music",
+    "soundtrack",
+    "comedy"
+  ],
+  "children's music": [],
+  "synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "florida rap": [
+    "rap",
+    "hip hop"
+  ],
+  "rap calme": [
+    "rap",
+    "hip hop"
+  ],
+  "norwegian americana": [
+    "folk",
+    "country"
+  ],
+  "vintage broadway": [
+    "soundtrack",
+    "pop"
+  ],
+  "cologne indie": [
+    "rock",
+    "pop"
+  ],
+  "chill guitar": [
+    "new age",
+    "folk"
+  ],
+  "preschool children's music": [
+    "children's music"
+  ],
+  "field recording": [
+    "new age",
+    "world"
+  ],
+  "ambient guitar": [
+    "new age",
+    "electronica"
+  ],
+  "bboy": [
+    "hip hop",
+    "funk"
+  ],
+  "chicago bop": [
+    "jazz"
+  ],
+  "modular synth": [
+    "electronica",
+    "edm"
+  ],
+  "electroclash": [
+    "electronica",
+    "edm"
+  ],
+  "utah indie": [
+    "rock",
+    "pop"
+  ],
+  "indie game soundtrack": [
+    "soundtrack",
+    "electronica"
+  ],
+  "bath indie": [
+    "rock"
+  ],
+  "canadian pop punk": [
+    "pop",
+    "rock"
+  ],
+  "eugene indie": [
+    "rock",
+    "pop"
+  ],
+  "bay area indie": [
+    "rock",
+    "pop"
+  ],
+  "czech classical piano": [
+    "classical"
+  ],
+  "ukrainian choir": [
+    "classical",
+    "folk",
+    "world"
+  ],
+  "spa": [
+    "new age",
+    "world"
+  ],
+  "norwegian pop rap": [
+    "pop",
+    "rap"
+  ],
+  "funk rj": [
+    "funk"
+  ],
+  "alabama rap": [
+    "hip hop",
+    "rap"
+  ],
+  "country quebecois": [
+    "country"
+  ],
+  "anthem emo": [
+    "rock"
+  ],
+  "spanish pop rock": [
+    "pop",
+    "rock"
+  ],
+  "uk melodic rap": [
+    "rap",
+    "hip hop"
+  ],
+  "technical thrash": [
+    "metal"
+  ],
+  "uk americana": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "german hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "hindi indie": [
+    "world",
+    "pop",
+    "rock",
+    "electronica",
+    "folk"
+  ],
+  "indian singer-songwriter": [
+    "folk",
+    "world"
+  ],
+  "classic uk pop": [
+    "pop"
+  ],
+  "kwaito": [
+    "edm",
+    "hip hop",
+    "world"
+  ],
+  "norwegian hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "chamber ensemble": [
+    "classical"
+  ],
+  "atlanta indie": [
+    "rock",
+    "pop"
+  ],
+  "texas metal": [
+    "metal"
+  ],
+  "progressive doom": [
+    "metal"
+  ],
+  "zarzuela": [
+    "opera",
+    "classical",
+    "world"
+  ],
+  "erotic product": [],
+  "african percussion": [
+    "world"
+  ],
+  "swedish singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "speed metal": [
+    "metal",
+    "rock"
+  ],
+  "dungeon synth": [
+    "electronica",
+    "new age"
+  ],
+  "children's folk": [
+    "children's music",
+    "folk"
+  ],
+  "chinese soundtrack": [
+    "soundtrack",
+    "world"
+  ],
+  "diy emo": [
+    "rock"
+  ],
+  "belgian experimental": [
+    "electronica",
+    "rock"
+  ],
+  "colombian indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "latin rock": [
+    "rock",
+    "world"
+  ],
+  "double drumming": [
+    "rock",
+    "jazz",
+    "folk"
+  ],
+  "new orleans americana": [
+    "blues",
+    "folk",
+    "country",
+    "jazz",
+    "funk",
+    "soul"
+  ],
+  "bassline": [
+    "edm",
+    "electronica"
+  ],
+  "hawaiian indie": [
+    "world",
+    "folk"
+  ],
+  "surf punk": [
+    "rock"
+  ],
+  "belarusian indie": [
+    "rock",
+    "pop"
+  ],
+  "madrigal": [
+    "classical"
+  ],
+  "grunge pop": [
+    "rock",
+    "pop"
+  ],
+  "new school turkce rap": [
+    "hip hop",
+    "rap"
+  ],
+  "early music choir": [
+    "classical"
+  ],
+  "oxford choir": [
+    "classical"
+  ],
+  "turkish electronic": [
+    "electronica",
+    "world"
+  ],
+  "gqom": [
+    "edm",
+    "electronica",
+    "world"
+  ],
+  "jump up": [
+    "edm",
+    "electronica"
+  ],
+  "baroque woodwind": [
+    "classical"
+  ],
+  "canadian children's music": [
+    "children's music"
+  ],
+  "stateside dnb": [
+    "edm",
+    "electronica"
+  ],
+  "contemporary gospel": [
+    "gospel",
+    "r&b",
+    "soul"
+  ],
+  "djent": [
+    "metal"
+  ],
+  "christmas product": [
+    "pop",
+    "classical",
+    "children's music",
+    "gospel",
+    "country",
+    "jazz",
+    "folk",
+    "rock"
+  ],
+  "japanese classical piano": [
+    "classical",
+    "world"
+  ],
+  "bitpop": [
+    "electronica",
+    "pop"
+  ],
+  "nintendocore": [
+    "metal",
+    "electronica",
+    "rock"
+  ],
+  "retro metal": [
+    "metal",
+    "rock"
+  ],
+  "native american hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "korean old school hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "melbourne hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "hawaiian": [
+    "folk",
+    "world"
+  ],
+  "instrumental surf": [
+    "rock"
+  ],
+  "guam indie": [
+    "rock",
+    "world"
+  ],
+  "classic bollywood": [
+    "soundtrack",
+    "world"
+  ],
+  "experimental ambient": [
+    "new age",
+    "electronica"
+  ],
+  "pop venezolano": [
+    "pop",
+    "world"
+  ],
+  "family gospel": [
+    "gospel",
+    "children's music"
+  ],
+  "ritual ambient": [
+    "new age",
+    "world"
+  ],
+  "grungegaze": [
+    "rock"
+  ],
+  "celtic harp": [
+    "folk",
+    "world"
+  ],
+  "portuguese early music": [
+    "classical",
+    "world"
+  ],
+  "galician jazz": [
+    "jazz",
+    "world"
+  ],
+  "classic mandopop": [
+    "pop",
+    "world"
+  ],
+  "classical saxophone": [
+    "classical"
+  ],
+  "nerdcore": [
+    "hip hop",
+    "rap"
+  ],
+  "musica oaxaquena": [
+    "folk",
+    "world"
+  ],
+  "swedish power metal": [
+    "metal"
+  ],
+  "progressive metalcore": [
+    "metal"
+  ],
+  "indie catala": [
+    "rock",
+    "pop"
+  ],
+  "norwegian space disco": [
+    "edm",
+    "electronica"
+  ],
+  "finnish classical": [
+    "classical"
+  ],
+  "danish indie pop": [
+    "pop"
+  ],
+  "italian jazz fusion": [
+    "jazz",
+    "world"
+  ],
+  "british power metal": [
+    "metal"
+  ],
+  "scottish metal": [
+    "metal"
+  ],
+  "wave": [
+    "electronica",
+    "edm"
+  ],
+  "schlager": [
+    "pop"
+  ],
+  "irish contemporary classical": [
+    "classical",
+    "world"
+  ],
+  "ghent indie": [
+    "rock",
+    "pop"
+  ],
+  "italian choir": [
+    "classical",
+    "opera"
+  ],
+  "italian alternative": [
+    "rock",
+    "world"
+  ],
+  "scottish indie rock": [
+    "rock"
+  ],
+  "hindustani classical": [
+    "classical",
+    "world"
+  ],
+  "indian metal": [
+    "metal",
+    "world"
+  ],
+  "finnish metal": [
+    "metal"
+  ],
+  "scottish americana": [
+    "folk",
+    "country"
+  ],
+  "czech singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "sound effects": [
+    "soundtrack"
+  ],
+  "german shoegaze": [
+    "rock"
+  ],
+  "organic house": [
+    "edm",
+    "electronica"
+  ],
+  "steel guitar": [
+    "country",
+    "blues",
+    "world"
+  ],
+  "crossover thrash": [
+    "metal",
+    "rock"
+  ],
+  "indian fusion": [
+    "world"
+  ],
+  "london on indie": [
+    "rock",
+    "pop"
+  ],
+  "forro": [
+    "folk",
+    "world"
+  ],
+  "indie rock mexicano": [
+    "rock",
+    "world"
+  ],
+  "jazz metal": [
+    "jazz",
+    "metal"
+  ],
+  "beach music": [
+    "r&b",
+    "soul",
+    "rock"
+  ],
+  "jug band": [
+    "blues",
+    "folk",
+    "country"
+  ],
+  "mexican classical": [
+    "classical",
+    "world"
+  ],
+  "drone rock": [
+    "rock"
+  ],
+  "bahai": [
+    "world"
+  ],
+  "gym hardstyle": [
+    "edm",
+    "electronica"
+  ],
+  "egg punk": [
+    "rock"
+  ],
+  "bulgarian electronic": [
+    "electronica",
+    "world"
+  ],
+  "canadian blues": [
+    "blues"
+  ],
+  "macedonian indie": [
+    "rock",
+    "world"
+  ],
+  "sigilkore": [
+    "metal"
+  ],
+  "baithak gana": [
+    "folk",
+    "world"
+  ],
+  "dream trance": [
+    "edm",
+    "electronica"
+  ],
+  "swedish contemporary classical": [
+    "classical"
+  ],
+  "welsh metal": [
+    "metal"
+  ],
+  "san antonio indie": [
+    "rock",
+    "pop"
+  ],
+  "orchestra": [
+    "classical",
+    "soundtrack"
+  ],
+  "guaracha": [
+    "world",
+    "edm"
+  ],
+  "pakistani indie": [
+    "world",
+    "rock",
+    "pop"
+  ],
+  "singer-songwriter pop": [
+    "pop",
+    "folk"
+  ],
+  "bahamian folk": [
+    "folk",
+    "world"
+  ],
+  "canadian psychedelic rock": [
+    "rock"
+  ],
+  "north carolina roots": [
+    "folk",
+    "country",
+    "blues"
+  ],
+  "classic rock": [
+    "rock"
+  ],
+  "ectofolk": [
+    "folk"
+  ],
+  "mellow gold": [
+    "rock",
+    "pop",
+    "folk"
+  ],
+  "j-rap": [
+    "rap",
+    "hip hop"
+  ],
+  "christian alternative rock": [
+    "gospel",
+    "rock"
+  ],
+  "balearic": [
+    "edm",
+    "electronica"
+  ],
+  "bubblegum pop": [
+    "pop",
+    "children's music"
+  ],
+  "rock-and-roll": [
+    "rock"
+  ],
+  "contemporary r&b": [
+    "r&b"
+  ],
+  "organic ambient": [
+    "new age",
+    "electronica",
+    "world"
+  ],
+  "garage rock": [
+    "rock"
+  ],
+  "lo-fi beats": [
+    "electronica",
+    "hip hop"
+  ],
+  "jesus movement": [
+    "gospel",
+    "folk",
+    "rock",
+    "country"
+  ],
+  "german pop": [
+    "pop"
+  ],
+  "battle rap": [
+    "rap",
+    "hip hop"
+  ],
+  "south african alternative": [
+    "rock",
+    "world"
+  ],
+  "riddim dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "newcastle indie": [
+    "rock",
+    "pop"
+  ],
+  "small room": [
+    "edm",
+    "electronica"
+  ],
+  "deep techno": [
+    "edm",
+    "electronica"
+  ],
+  "minimal techno": [
+    "edm",
+    "electronica"
+  ],
+  "anti-folk": [
+    "folk",
+    "rock"
+  ],
+  "happy hardcore": [
+    "edm",
+    "electronica"
+  ],
+  "tropical house": [
+    "edm",
+    "electronica"
+  ],
+  "melancholia": [
+    "blues",
+    "classical",
+    "folk",
+    "jazz",
+    "new age",
+    "pop",
+    "rock",
+    "soul"
+  ],
+  "new wave pop": [
+    "pop",
+    "rock"
+  ],
+  "zolo": [
+    "world"
+  ],
+  "rap metal": [
+    "rap",
+    "metal"
+  ],
+  "halifax indie": [
+    "rock",
+    "pop"
+  ],
+  "new jersey indie": [
+    "rock",
+    "pop"
+  ],
+  "vermont indie": [
+    "rock"
+  ],
+  "australian alternative rock": [
+    "rock"
+  ],
+  "christian hip hop": [
+    "hip hop",
+    "gospel"
+  ],
+  "irish folk": [
+    "folk",
+    "world"
+  ],
+  "nashville americana": [
+    "country",
+    "folk"
+  ],
+  "modern performance": [
+    "classical"
+  ],
+  "viral rap": [
+    "rap",
+    "hip hop"
+  ],
+  "dark pop": [
+    "pop",
+    "electronica"
+  ],
+  "british orchestra": [
+    "classical"
+  ],
+  "gen z singer-songwriter": [
+    "pop",
+    "folk"
+  ],
+  "outlaw country": [
+    "country"
+  ],
+  "hardcore hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "women's music": [
+    "folk",
+    "pop"
+  ],
+  "opm": [
+    "pop",
+    "world"
+  ],
+  "american classical piano": [
+    "classical"
+  ],
+  "salsa international": [
+    "world"
+  ],
+  "renaissance": [
+    "classical"
+  ],
+  "jazz trio": [
+    "jazz"
+  ],
+  "experimental indie": [
+    "rock"
+  ],
+  "lo-fi rap": [
+    "rap",
+    "hip hop"
+  ],
+  "wrestling": [
+    "soundtrack",
+    "rock",
+    "metal",
+    "rap",
+    "hip hop",
+    "edm"
+  ],
+  "jazz brass": [
+    "jazz"
+  ],
+  "gauze pop": [
+    "pop"
+  ],
+  "beats": [
+    "hip hop",
+    "rap",
+    "edm",
+    "electronica"
+  ],
+  "broken transmission": [
+    "electronica"
+  ],
+  "experimental r&b": [
+    "r&b",
+    "electronica"
+  ],
+  "vapor soul": [
+    "soul",
+    "r&b",
+    "electronica"
+  ],
+  "neo r&b": [
+    "r&b",
+    "soul"
+  ],
+  "german stoner rock": [
+    "rock",
+    "metal"
+  ],
+  "jazz vibraphone": [
+    "jazz"
+  ],
+  "pop reggaeton": [
+    "pop",
+    "world",
+    "reggae",
+    "hip hop"
+  ],
+  "native american contemporary": [
+    "folk",
+    "world"
+  ],
+  "post-disco soul": [
+    "soul",
+    "r&b"
+  ],
+  "post-romantic era": [
+    "classical"
+  ],
+  "grand rapids indie": [
+    "rock",
+    "pop"
+  ],
+  "alternative pop": [
+    "pop"
+  ],
+  "lo-fi": [
+    "electronica",
+    "hip hop"
+  ],
+  "neofolk": [
+    "folk"
+  ],
+  "power electronics": [
+    "electronica"
+  ],
+  "ukrainian classical": [
+    "classical",
+    "world"
+  ],
+  "cincinnati indie": [
+    "rock",
+    "pop"
+  ],
+  "arab pop": [
+    "pop",
+    "world"
+  ],
+  "classic hardstyle": [
+    "edm",
+    "electronica"
+  ],
+  "electro swing": [
+    "jazz",
+    "edm",
+    "electronica"
+  ],
+  "jazz trumpet": [
+    "jazz"
+  ],
+  "48g": [],
+  "twoubadou": [
+    "folk",
+    "world"
+  ],
+  "world": [],
+  "indie rockism": [
+    "rock"
+  ],
+  "canadian classical": [
+    "classical"
+  ],
+  "italian romanticism": [
+    "classical",
+    "opera"
+  ],
+  "swedish fiddle": [
+    "folk",
+    "world"
+  ],
+  "fourth world": [
+    "world",
+    "electronica",
+    "jazz",
+    "new age"
+  ],
+  "japanese jazz": [
+    "jazz",
+    "world"
+  ],
+  "norske viser": [
+    "folk",
+    "world"
+  ],
+  "no wave": [
+    "rock"
+  ],
+  "pastoral": [
+    "classical"
+  ],
+  "christian indie": [
+    "gospel",
+    "rock",
+    "pop"
+  ],
+  "urbano espanol": [
+    "hip hop",
+    "rap",
+    "reggae"
+  ],
+  "cyberpunk": [
+    "electronica"
+  ],
+  "industrial rock": [
+    "rock",
+    "electronica"
+  ],
+  "thai pop": [
+    "pop",
+    "world"
+  ],
+  "scratch": [
+    "hip hop",
+    "rap",
+    "edm",
+    "electronica"
+  ],
+  "bachata": [
+    "world",
+    "folk"
+  ],
+  "gothenburg indie": [
+    "rock",
+    "pop"
+  ],
+  "christian hardcore": [
+    "rock"
+  ],
+  "phonk": [
+    "hip hop",
+    "rap"
+  ],
+  "french pop": [
+    "pop",
+    "world"
+  ],
+  "new french touch": [
+    "edm",
+    "electronica"
+  ],
+  "jamaican dancehall": [
+    "reggae",
+    "world"
+  ],
+  "covertronica": [
+    "electronica"
+  ],
+  "okinawan folk": [
+    "folk",
+    "world"
+  ],
+  "future rock": [
+    "rock",
+    "electronica"
+  ],
+  "israeli pop": [
+    "pop",
+    "world"
+  ],
+  "irish indie": [
+    "rock",
+    "folk"
+  ],
+  "uk drill": [
+    "hip hop",
+    "rap"
+  ],
+  "indie rock italiano": [
+    "rock"
+  ],
+  "old school thrash": [
+    "metal"
+  ],
+  "japanese instrumental": [
+    "world"
+  ],
+  "tech trance": [
+    "edm",
+    "electronica"
+  ],
+  "keller synth": [
+    "electronica"
+  ],
+  "vampiric black metal": [
+    "metal"
+  ],
+  "deep east coast hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "vocal trance": [
+    "edm",
+    "electronica"
+  ],
+  "polish contemporary classical": [
+    "classical"
+  ],
+  "brain waves": [
+    "new age",
+    "electronica"
+  ],
+  "rap genovese": [
+    "hip hop",
+    "rap"
+  ],
+  "desi pop": [
+    "pop",
+    "world"
+  ],
+  "ann arbor indie": [
+    "rock"
+  ],
+  "cello": [
+    "classical",
+    "soundtrack",
+    "folk",
+    "world"
+  ],
+  "french indietronica": [
+    "electronica",
+    "pop",
+    "rock"
+  ],
+  "swedish folk pop": [
+    "folk",
+    "pop"
+  ],
+  "portland punk": [
+    "rock"
+  ],
+  "uk doom metal": [
+    "metal"
+  ],
+  "livetronica": [
+    "edm",
+    "electronica",
+    "rock",
+    "jazz",
+    "funk"
+  ],
+  "south african jazz": [
+    "jazz",
+    "world"
+  ],
+  "freestyle": [
+    "edm",
+    "electronica",
+    "pop"
+  ],
+  "shred": [
+    "metal",
+    "rock"
+  ],
+  "kansas city hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "cajun": [
+    "folk",
+    "world"
+  ],
+  "estonian indie": [
+    "rock",
+    "pop"
+  ],
+  "virginia indie": [
+    "rock",
+    "pop",
+    "folk"
+  ],
+  "detroit house": [
+    "edm",
+    "electronica"
+  ],
+  "raboday": [
+    "world"
+  ],
+  "israeli mediterranean": [
+    "world",
+    "folk"
+  ],
+  "columbus ohio indie": [
+    "rock",
+    "pop"
+  ],
+  "derby indie": [
+    "rock",
+    "pop"
+  ],
+  "experimental synth": [
+    "electronica"
+  ],
+  "string band": [
+    "folk",
+    "country"
+  ],
+  "jazz clarinet": [
+    "jazz"
+  ],
+  "j-acoustic": [
+    "pop",
+    "folk"
+  ],
+  "polish phonk": [
+    "hip hop",
+    "rap"
+  ],
+  "nz christian": [
+    "gospel"
+  ],
+  "melodic thrash": [
+    "metal"
+  ],
+  "pakistani pop": [
+    "pop",
+    "world"
+  ],
+  "detroit trap": [
+    "hip hop",
+    "rap"
+  ],
+  "galante era": [
+    "classical"
+  ],
+  "tarantella": [
+    "folk",
+    "world"
+  ],
+  "swedish techno": [
+    "edm",
+    "electronica"
+  ],
+  "hungarian rock": [
+    "rock"
+  ],
+  "sunnlensk tonlist": [
+    "folk",
+    "world"
+  ],
+  "japanese dream pop": [
+    "pop",
+    "rock"
+  ],
+  "boy pop": [
+    "pop"
+  ],
+  "deep downtempo fusion": [
+    "electronica",
+    "new age"
+  ],
+  "bachata dominicana": [
+    "world",
+    "pop",
+    "folk"
+  ],
+  "birmingham grime": [
+    "hip hop",
+    "rap",
+    "electronica"
+  ],
+  "early music ensemble": [
+    "classical"
+  ],
+  "new england emo": [
+    "rock"
+  ],
+  "modern big band": [
+    "jazz"
+  ],
+  "italian tech house": [
+    "edm",
+    "electronica"
+  ],
+  "pop violin": [
+    "pop",
+    "classical"
+  ],
+  "spanish classical": [
+    "classical",
+    "world"
+  ],
+  "corecore": [
+    "electronica",
+    "edm"
+  ],
+  "classic arab pop": [
+    "pop",
+    "world"
+  ],
+  "minimal dub": [
+    "reggae",
+    "electronica"
+  ],
+  "canadian contemporary classical": [
+    "classical"
+  ],
+  "multidisciplinary": [],
+  "thai indie rock": [
+    "rock",
+    "world"
+  ],
+  "south african choral": [
+    "classical",
+    "gospel",
+    "world"
+  ],
+  "dutch post-punk": [
+    "rock"
+  ],
+  "flick hop": [
+    "hip hop",
+    "soundtrack"
+  ],
+  "hot jazz": [
+    "jazz"
+  ],
+  "future bounce": [
+    "edm",
+    "electronica"
+  ],
+  "ny roots": [
+    "folk",
+    "country",
+    "rock"
+  ],
+  "pittsburgh indie": [
+    "rock"
+  ],
+  "italian reggae": [
+    "reggae",
+    "world"
+  ],
+  "son jarocho": [
+    "folk",
+    "world"
+  ],
+  "symfonicky orchestr": [
+    "classical"
+  ],
+  "nordic ambient": [
+    "new age",
+    "electronica"
+  ],
+  "australian shoegaze": [
+    "rock"
+  ],
+  "makossa": [
+    "world",
+    "funk",
+    "pop"
+  ],
+  "tearout": [
+    "edm",
+    "electronica"
+  ],
+  "pinoy rock": [
+    "rock"
+  ],
+  "technical death metal": [
+    "metal"
+  ],
+  "bristol electronic": [
+    "edm",
+    "electronica"
+  ],
+  "new hampshire indie": [
+    "rock"
+  ],
+  "japanese dance pop": [
+    "pop",
+    "world"
+  ],
+  "xitsonga pop": [
+    "pop",
+    "world"
+  ],
+  "viola da gamba": [
+    "classical"
+  ],
+  "nubian traditional": [
+    "folk",
+    "world"
+  ],
+  "canadian house": [
+    "edm",
+    "electronica"
+  ],
+  "maga rap": [
+    "hip hop",
+    "rap"
+  ],
+  "musica de fondo": [
+    "new age",
+    "electronica",
+    "soundtrack"
+  ],
+  "swamp blues": [
+    "blues"
+  ],
+  "venezuelan indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "experimental folk": [
+    "folk"
+  ],
+  "japanese edm": [
+    "edm",
+    "world"
+  ],
+  "idol kayo": [
+    "pop"
+  ],
+  "power blues-rock": [
+    "blues",
+    "rock"
+  ],
+  "early avant garde": [
+    "classical"
+  ],
+  "deep happy hardcore": [
+    "edm",
+    "electronica"
+  ],
+  "russian choir": [
+    "classical",
+    "world"
+  ],
+  "tulsa indie": [
+    "rock"
+  ],
+  "musica juiz-forana": [
+    "folk",
+    "world"
+  ],
+  "mezwed": [
+    "folk",
+    "world"
+  ],
+  "swedish dancehall": [
+    "reggae",
+    "world"
+  ],
+  "5th wave emo": [
+    "rock"
+  ],
+  "kirtan": [
+    "world",
+    "folk"
+  ],
+  "sillycore": [
+    "comedy",
+    "pop"
+  ],
+  "swedish psychedelic rock": [
+    "rock"
+  ],
+  "future ambient": [
+    "new age",
+    "electronica"
+  ],
+  "swedish death metal": [
+    "metal"
+  ],
+  "swedish melodeath": [
+    "metal"
+  ],
+  "turkish alternative": [
+    "rock",
+    "world"
+  ],
+  "italian folk": [
+    "folk",
+    "world"
+  ],
+  "furry": [
+    "pop",
+    "electronica",
+    "rock"
+  ],
+  "classic israeli pop": [
+    "pop",
+    "world"
+  ],
+  "g-house": [
+    "edm",
+    "hip hop"
+  ],
+  "vegan straight edge": [
+    "rock"
+  ],
+  "j-metal": [
+    "metal"
+  ],
+  "p-pop": [
+    "pop",
+    "world"
+  ],
+  "v-pop": [
+    "pop",
+    "world"
+  ],
+  "norwegian prog": [
+    "rock"
+  ],
+  "jazz colombiano": [
+    "jazz",
+    "world"
+  ],
+  "deep soft rock": [
+    "rock"
+  ],
+  "spanish reggae": [
+    "reggae",
+    "world"
+  ],
+  "thrash core": [
+    "metal",
+    "rock"
+  ],
+  "nasyid": [
+    "world",
+    "folk"
+  ],
+  "danish contemporary classical": [
+    "classical"
+  ],
+  "icelandic metal": [
+    "metal"
+  ],
+  "dunedin sound": [
+    "rock",
+    "pop"
+  ],
+  "new jersey punk": [
+    "rock"
+  ],
+  "musica eletronica brasileira": [
+    "electronica",
+    "world"
+  ],
+  "virginia hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "atl trap": [
+    "hip hop",
+    "rap"
+  ],
+  "chillhop": [
+    "hip hop",
+    "jazz",
+    "electronica"
+  ],
+  "horror synth": [
+    "electronica",
+    "soundtrack"
+  ],
+  "singer-songwriter": [
+    "folk",
+    "pop",
+    "country",
+    "rock"
+  ],
+  "latin classical": [
+    "classical",
+    "world"
+  ],
+  "neoclassicism": [
+    "classical"
+  ],
+  "alternative rock": [
+    "rock"
+  ],
+  "texas blues": [
+    "blues"
+  ],
+  "ukulele": [
+    "children's music",
+    "folk",
+    "pop",
+    "world"
+  ],
+  "boy band": [
+    "pop",
+    "r&b"
+  ],
+  "broken beat": [
+    "electronica",
+    "edm",
+    "funk",
+    "jazz",
+    "soul",
+    "r&b"
+  ],
+  "american early music": [
+    "classical"
+  ],
+  "experimental hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "country": [],
+  "funk metal": [
+    "funk",
+    "metal"
+  ],
+  "new americana": [
+    "folk",
+    "country",
+    "rock"
+  ],
+  "stomp and holler": [
+    "folk",
+    "country"
+  ],
+  "chill out": [
+    "electronica",
+    "new age"
+  ],
+  "piano blues": [
+    "blues"
+  ],
+  "hyphy": [
+    "hip hop",
+    "rap"
+  ],
+  "israeli classical piano": [
+    "classical",
+    "world"
+  ],
+  "contemporary vocal jazz": [
+    "jazz"
+  ],
+  "nashville singer-songwriter": [
+    "country",
+    "folk"
+  ],
+  "contemporary choir": [
+    "classical",
+    "gospel"
+  ],
+  "manchester indie": [
+    "rock"
+  ],
+  "jazz": [],
+  "jazz blues": [
+    "blues",
+    "jazz"
+  ],
+  "swing": [
+    "jazz"
+  ],
+  "classic swedish pop": [
+    "pop"
+  ],
+  "alternative dance": [
+    "rock",
+    "electronica"
+  ],
+  "dark trap": [
+    "hip hop",
+    "rap"
+  ],
+  "miami indie": [
+    "rock",
+    "pop"
+  ],
+  "contemporary post-bop": [
+    "jazz"
+  ],
+  "ohio hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "intelligent dance music": [
+    "edm",
+    "electronica"
+  ],
+  "brill building pop": [
+    "pop"
+  ],
+  "deathstep": [
+    "metal",
+    "edm",
+    "electronica"
+  ],
+  "gaming dubstep": [
+    "edm",
+    "electronica"
+  ],
+  "roots rock": [
+    "blues",
+    "country",
+    "folk",
+    "rock"
+  ],
+  "christmas instrumental": [
+    "classical",
+    "soundtrack"
+  ],
+  "german techno": [
+    "edm",
+    "electronica"
+  ],
+  "pagode": [
+    "world"
+  ],
+  "bossbeat": [
+    "hip hop",
+    "rap"
+  ],
+  "jamaican hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "smooth jazz": [
+    "jazz"
+  ],
+  "reggae en espanol": [
+    "reggae",
+    "world"
+  ],
+  "australian r&b": [
+    "r&b"
+  ],
+  "mississippi hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "etherpop": [
+    "pop",
+    "electronica"
+  ],
+  "meme": [
+    "comedy"
+  ],
+  "musica angolana": [
+    "world",
+    "folk"
+  ],
+  "torch song": [
+    "jazz",
+    "pop"
+  ],
+  "finnish indie": [
+    "rock",
+    "pop"
+  ],
+  "ecm-style jazz": [
+    "jazz"
+  ],
+  "indie electropop": [
+    "pop",
+    "electronica"
+  ],
+  "melodic deathcore": [
+    "metal"
+  ],
+  "tone": [],
+  "moombahton": [
+    "edm",
+    "electronica"
+  ],
+  "british invasion": [
+    "rock",
+    "pop"
+  ],
+  "canadian metal": [
+    "metal"
+  ],
+  "malmo indie": [
+    "rock",
+    "pop"
+  ],
+  "canadian pop": [
+    "pop"
+  ],
+  "finnish dance pop": [
+    "pop"
+  ],
+  "viking folk": [
+    "folk",
+    "world"
+  ],
+  "kc indie": [
+    "rock",
+    "pop"
+  ],
+  "cape verdean folk": [
+    "folk",
+    "world"
+  ],
+  "sad rap": [
+    "rap",
+    "hip hop"
+  ],
+  "japanese beats": [
+    "hip hop",
+    "electronica"
+  ],
+  "fidget house": [
+    "edm",
+    "electronica"
+  ],
+  "denver indie": [
+    "rock",
+    "pop"
+  ],
+  "austin rock": [
+    "rock"
+  ],
+  "shoegaze": [
+    "rock",
+    "pop"
+  ],
+  "boston folk": [
+    "folk"
+  ],
+  "quartetto d'archi": [
+    "classical"
+  ],
+  "christian uplift": [
+    "gospel"
+  ],
+  "modern jazz trio": [
+    "jazz"
+  ],
+  "vintage gospel": [
+    "gospel"
+  ],
+  "antiviral pop": [
+    "pop"
+  ],
+  "corrido": [
+    "folk",
+    "world"
+  ],
+  "sierreno": [
+    "folk",
+    "world"
+  ],
+  "western swing": [
+    "country",
+    "jazz"
+  ],
+  "filmi": [
+    "soundtrack",
+    "world"
+  ],
+  "cubaton": [
+    "reggae",
+    "hip hop"
+  ],
+  "twee pop": [
+    "pop"
+  ],
+  "arabic hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "french synthpop": [
+    "pop",
+    "electronica"
+  ],
+  "funk carioca": [
+    "funk",
+    "world"
+  ],
+  "alternative emo": [
+    "rock"
+  ],
+  "math pop": [
+    "pop",
+    "rock"
+  ],
+  "japanese singer-songwriter": [
+    "folk",
+    "pop",
+    "world"
+  ],
+  "bc underground hip hop": [
+    "hip hop",
+    "rap"
+  ],
+  "thrash metal": [
+    "metal",
+    "rock"
+  ],
+  "minneapolis sound": [
+    "funk",
+    "pop",
+    "r&b",
+    "soul"
+  ],
+  "italian baroque": [
+    "classical"
+  ],
+  "minimal tech house": [
+    "edm",
+    "electronica"
+  ],
+  "rock goiano": [
+    "rock"
+  ],
+  "warm drone": [
+    "electronica",
+    "new age"
+  ],
+  "african-american classical": [
+    "classical"
+  ],
+  "neo-singer-songwriter": [
+    "folk",
+    "pop"
+  ],
+  "beach house": [
+    "pop",
+    "electronica"
+  ],
+  "philly rap": [
+    "rap",
+    "hip hop"
+  ],
+  "uk bass": [
+    "edm",
+    "electronica"
+  ],
+  "modern cello": [
+    "classical",
+    "new age"
+  ],
+  "south african house": [
+    "edm",
+    "electronica"
+  ],
+  "pop house": [
+    "pop",
+    "edm",
+    "electronica"
+  ],
+  "classical harp": [
+    "classical"
+  ],
+  "libyan pop": [
+    "pop",
+    "world"
+  ],
+  "latin american classical piano": [
+    "classical",
+    "world"
+  ],
+  "progressive post-hardcore": [
+    "rock"
+  ],
+  "vintage country folk": [
+    "country",
+    "folk"
+  ],
+  "munich electronic": [
+    "electronica",
+    "edm"
+  ],
+  "pop romantico": [
+    "pop"
+  ],
+  "country blues": [
+    "blues",
+    "country"
+  ],
+  "new brunswick indie": [
+    "rock"
+  ],
+  "jazz puertorriqueno": [
+    "jazz",
+    "world"
+  ],
+  "cantautora argentina": [
+    "folk",
+    "world",
+    "pop"
+  ],
+  "hampton roads indie": [
+    "rock"
+  ],
+  "wuhan indie": [
+    "rock",
+    "pop",
+    "world"
+  ],
+  "vocal resources": [],
+  "comic": [
+    "comedy"
+  ],
+  "rave": [
+    "edm",
+    "electronica"
+  ],
+  "melbourne indie": [
+    "rock",
+    "pop"
+  ],
+  "rock alternatif francais": [
+    "rock"
+  ],
+  "indonesian edm": [
+    "edm",
+    "world"
+  ],
+  "modern hardcore": [
+    "rock",
+    "metal"
+  ],
+  "modern melodic hardcore": [
+    "rock"
+  ],
+  "deep latin alternative": [
+    "rock",
+    "pop",
+    "world",
+    "electronica",
+    "folk"
+  ],
+  "glitch pop": [
+    "pop",
+    "electronica"
+  ],
+  "jamgrass": [
+    "country",
+    "folk"
+  ],
+  "italian orchestra": [
+    "classical"
+  ],
+  "hungarian classical piano": [
+    "classical"
+  ],
+  "lo-fi vgm": [
+    "soundtrack",
+    "electronica"
+  ],
+  "rebel blues": [
+    "blues"
+  ],
+  "latin talent show": [
+    "world"
+  ],
+  "australian classical piano": [
+    "classical"
+  ],
+  "gospel singers": [
+    "gospel"
+  ],
+  "nyc club": [
+    "edm",
+    "electronica"
+  ],
+  "trap italiana": [
+    "hip hop",
+    "rap"
+  ],
+  "dutch jazz": [
+    "jazz"
+  ],
+  "faroese pop": [
+    "pop",
+    "world"
+  ],
+  "plunderphonics": [
+    "electronica"
+  ],
+  "modern southern rock": [
+    "rock",
+    "country",
+    "blues"
+  ],
+  "windsor on indie": [
+    "rock",
+    "pop"
+  ],
+  "omaha indie": [
+    "rock",
+    "folk"
+  ],
+  "minimal synth": [
+    "electronica"
+  ],
+  "irish post-punk": [
+    "rock"
+  ],
+  "icelandic hip hop": [
+    "hip hop",
+    "world"
+  ],
+  "jazz orchestra": [
+    "jazz"
+  ],
+  "goa trance": [
+    "edm",
+    "electronica"
+  ],
+  "afrobeat fusion": [
+    "world",
+    "funk",
+    "jazz",
+    "soul"
+  ],
+  "metal cover": [
+    "metal"
+  ],
+  "australian trap": [
+    "hip hop",
+    "rap"
+  ],
+  "industrial pop": [
+    "pop",
+    "electronica"
+  ],
+  "scottish shoegaze": [
+    "rock"
+  ],
+  "candomble": [
+    "world",
+    "folk"
+  ],
+  "saxophone house": [
+    "edm",
+    "electronica"
+  ],
+  "gnawa": [
+    "world",
+    "folk"
+  ],
+  "fort worth indie": [
+    "rock",
+    "pop"
+  ],
+  "peruvian rock": [
+    "rock",
+    "world"
+  ],
+  "rock quebecois": [
+    "rock"
+  ],
+  "viet chill rap": [
+    "rap",
+    "hip hop"
+  ],
+  "rap criolo": [
+    "rap",
+    "hip hop"
+  ],
+  "east anglia indie": [
+    "rock",
+    "pop"
+  ],
+  "commons": [],
+  "uk post-hardcore": [
+    "rock"
+  ],
+  "autonomous black metal": [
+    "metal"
+  ],
+  "nordic house": [
+    "edm",
+    "electronica"
+  ],
+  "batida": [
+    "world",
+    "edm",
+    "electronica"
+  ],
+  "deathgrind": [
+    "metal"
+  ],
+  "st petersburg fl indie": [
+    "rock",
+    "pop"
+  ],
+  "galician folk": [
+    "folk",
+    "world"
+  ],
+  "tennessee experimental": [
+    "country",
+    "folk",
+    "rock"
+  ],
+  "swedish doom metal": [
+    "metal"
+  ],
+  "bolero": [
+    "world"
+  ]
+}

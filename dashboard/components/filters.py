@@ -310,12 +310,18 @@ def create_year_range_filter(df: pd.DataFrame) -> html.Div:
     Returns:
         html.Div: Div containing a date picker range and reset button.
     """
-    min_ts = df["ts"].min()
-    max_ts = df["ts"].max()
-    start_date = min_ts.date() if hasattr(min_ts, "date") else min_ts
-    end_date = max_ts.date() if hasattr(max_ts, "date") else max_ts
+    # An empty database has no plays, so min/max are NaT. `NaT.date()` returns
+    # NaT, which the date picker cannot serialise; fall back to today, as the
+    # Social filter does.
+    coerced_ts = pd.to_datetime(df["ts"], errors="coerce")
+    min_ts = coerced_ts.min()
+    max_ts = coerced_ts.max()
+    start_date = date.today() if pd.isna(min_ts) else min_ts.date()
+    end_date = date.today() if pd.isna(max_ts) else max_ts.date()
 
-    children: list = [html.Label("Select Date Range", className="filter-label")]
+    children: list = [
+        html.Label("Select Date Range", htmlFor="date-range-mc", className="filter-label")
+    ]
 
     # Mantine v2 DatePickerInput in range mode (dropdown opens/closes)
     children.append(
@@ -388,7 +394,9 @@ def create_social_date_range_filter(df: pd.DataFrame) -> html.Div:
     start_date = date.today() if pd.isna(min_ts) else min_ts.date()
     end_date = date.today() if pd.isna(max_ts) else max_ts.date()
 
-    children: list = [html.Label("Select Date Range", className="filter-label")]
+    children: list = [
+        html.Label("Select Date Range", htmlFor="social-date-range-mc", className="filter-label")
+    ]
 
     children.append(
         dmc.DatePickerInput(

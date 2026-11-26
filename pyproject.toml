@@ -2,8 +2,12 @@
 name = "slopify-wrapped"
 version = "0.1.0"
 description = "Analyze Spotify listening history with more detailed insights than Spotify Wrapped"
-license = "MIT"
-license-files = ["LICENSE"]
+# The project's own code is MIT. dashboard/assets/ also vendors Highcharts
+# (highcharts.js, sunburst.js, venn.js), which is proprietary
+# Highsoft software and is NOT covered by the MIT license: see
+# THIRD_PARTY_NOTICES.md.
+license = "MIT AND LicenseRef-Highcharts"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Ben Greenawald" }]
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,7 +16,6 @@ dependencies = [
     "dash-bootstrap-components>=1.6.0",
     "dash>=2.18.2",
     "numpy>=2.2.0",
-    "openpyxl>=3.1.5",  # needed implicitly by pandas.to_excel in src/wrapped.py
     "pandas>=2.2.3",
     "python-dotenv>=1.0.1",
     "spotipy>=2.24.0",
@@ -34,21 +37,53 @@ llm = [
 slopify = "src.cli:main"
 
 [build-system]
-requires = ["setuptools>=61.0"]
+# >=77 for PEP 639 license expressions and license-files
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.uv]
 package = true
 
+# A source checkout (editable install via `uv sync`) is the supported way to
+# run this. DDL.sql and genre_taxonomy_results.json stay at the repository
+# root, where the CLI resolves them; MANIFEST.in ships them in the sdist.
+# dashboard/ has no __init__.py files, so it is found as a namespace package
+# (setuptools' pyproject discovery has namespaces = true by default).
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["src*"]
+include = ["src*", "dashboard*"]
+
+[tool.setuptools.package-data]
+"dashboard.assets" = ["*.js", "*.css"]
 
 [dependency-groups]
 dev = [
     "dash[testing]>=2.18.2",
     "pre-commit>=4.3.0",
+    "mypy>=1.13.0",
     "pytest>=8.3.5",
+    "pytest-cov>=6.0.0",
     "ruff>=0.12.10",
     "webdriver-manager>=4.0.2",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "e2e: end-to-end browser test (needs Chrome); deselect with -m \"not e2e\"",
+]
+
+[tool.coverage.run]
+source = ["src", "dashboard"]
+
+# Advisory only: `uv run mypy` is not part of CI or pre-commit, and the code
+# base is not expected to be type-clean yet.
+[tool.mypy]
+python_version = "3.10"
+files = ["src", "dashboard"]
+namespace_packages = true
+explicit_package_bases = true
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false

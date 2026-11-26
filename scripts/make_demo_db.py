@@ -94,23 +94,55 @@ USERS = {
 
 
 def build(db_path: Path, seed: int = 7, years: int = 3) -> None:
-    """Write the demo database, replacing any file already at `db_path`."""
-    rng = np.random.default_rng(seed)
+    """Write the demo database, replacing any file already at `db_path`.
+
+    Args:
+        db_path: Where to write the database.
+        seed: Seed for the random generator; the same seed gives the same data.
+        years: Whole years of listening history to invent, at least 1.
+
+    Raises:
+        ValueError: If `years` is less than 1.
+    """
+    if years < 1:
+        raise ValueError(f"years must be at least 1, got {years}")
+    db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    db_path.unlink(missing_ok=True)
+    # The write-ahead log belongs to the old file. Left behind, DuckDB would
+    # try to replay it into the new one.
+    for stale in (db_path, db_path.with_name(db_path.name + ".wal")):
+        stale.unlink(missing_ok=True)
     con = duckdb.connect(str(db_path))
-    con.execute((ROOT / "DDL.sql").read_text(encoding="utf-8"))
+    try:
+        con.execute((ROOT / "DDL.sql").read_text(encoding="utf-8"))
+        # One transaction: a failure part-way leaves an empty schema rather
+        # than a database that looks populated but is not.
+        con.execute("BEGIN TRANSACTION")
+        try:
+            _populate(con, np.random.default_rng(seed), years)
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+        con.execute("COMMIT")
+    finally:
+        con.close()
+
+
+def _populate(con: duckdb.DuckDBPyConnection, rng: np.random.Generator, years: int) -> None:
+    """Fill every table of a freshly created schema."""
 
     # Genres: parents at level 0, children at level 1.
     genre_ids: dict[str, int] = {}
     parent_of: dict[str, str] = {}
     for parent, children in GENRES.items():
         for name, level in [(parent, 0)] + [(c, 1) for c in children]:
-            genre_ids[name] = len(genre_ids) + 1
-            con.execute(
-                "INSERT INTO dim_genres (genre_id, slug, name, level) VALUES (?, ?, ?, ?)",
-                [genre_ids[name], name.lower().replace(" ", "_"), name, level],
-            )
+            # The id comes from the table's sequence, as it does in
+            # `load-genre-taxonomy`. Explicit ids left the sequence at 1, so
+            # loading a taxonomy into the demo database hit a duplicate key.
+            genre_ids[name] = con.execute(
+                "INSERT INTO dim_genres (slug, name, level) VALUES (?, ?, ?) RETURNING genre_id",
+                [name.lower().replace(" ", "_"), name, level],
+            ).fetchall()[0][0]
             if level:
                 parent_of[name] = parent
                 con.execute(
@@ -213,6 +245,8 @@ def build(db_path: Path, seed: int = 7, years: int = 3) -> None:
                         "incognito_mode": bool(rng.random() < 0.02),
                     }
                 )
+        if not rows:
+            continue
         plays = pd.DataFrame(rows).drop_duplicates(["user_id", "track_id", "played_at"])
         con.register("demo_plays", plays)
         con.execute(
@@ -222,15 +256,17 @@ def build(db_path: Path, seed: int = 7, years: int = 3) -> None:
             "reason_end, shuffle, skipped, offline, incognito_mode FROM demo_plays"
         )
         con.unregister("demo_plays")
-    con.close()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--db", type=Path, default=Path("data/db/demo.db"))
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--years", type=int, default=3, help="Years of history (at least 1).")
     args = parser.parse_args()
-    build(args.db, seed=args.seed)
+    if args.years < 1:
+        parser.error("--years must be at least 1")
+    build(args.db, seed=args.seed, years=args.years)
     print(f"Wrote {args.db}")
 
 

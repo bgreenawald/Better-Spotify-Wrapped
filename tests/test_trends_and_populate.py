@@ -97,14 +97,14 @@ def test_genre_trends_values_and_shares(con) -> None:
     out = get_genre_trends(PLAYS, con=con)
     jan = out[out["month"] == "2024-01"].set_index("genre")
 
-    # Alpha's 4 plays count under Indie and Rock; Beta's 2 under Jazz.
+    # Alpha is tagged Indie and its parent Rock: the 4 plays count under
+    # Indie only, not under both. Beta's 2 count under Jazz.
     assert jan.loc["Indie", "play_count"] == 4
-    assert jan.loc["Rock", "play_count"] == 4
+    assert "Rock" not in jan.index
     assert jan.loc["Jazz", "play_count"] == 2
-    assert jan["month_plays"].iloc[0] == 10
+    assert jan["month_plays"].iloc[0] == 6
     assert jan["percentage"].sum() == pytest.approx(100.0, abs=0.05)
-    # Indie and Rock tie, so they share rank 1 and Jazz is 2.
-    assert jan.loc["Indie", "rank"] == jan.loc["Rock", "rank"] == 1
+    assert jan.loc["Indie", "rank"] == 1
     assert jan.loc["Jazz", "rank"] == 2
     assert jan.loc["Indie", "top_artists"] == "Alpha (4 plays)"
 
@@ -127,7 +127,7 @@ def test_artist_trends_values(con) -> None:
 
     assert jan.loc["Alpha", "play_count"] == 4
     assert jan.loc["Alpha", "unique_tracks"] == 2
-    assert jan.loc["Alpha", "top_tracks"] == "One (3 plays), Two (1 plays)"
+    assert jan.loc["Alpha", "top_tracks"] == "One (3 plays), Two (1 play)"
     assert jan.loc["Alpha", "rank"] == 1
     assert jan.loc["Beta", "rank"] == 2
     assert jan.loc["Alpha", "percentage"] == pytest.approx(66.67, abs=0.01)
@@ -187,9 +187,37 @@ def test_sunburst_wedges(con) -> None:
     # Indie has two parents: it appears under each, counted once in each.
     assert wedges[("Rock", "Indie")] == (4, "Alpha (4 plays)")
     assert wedges[("Pop", "Indie")] == (4, "Alpha (4 plays)")
-    # A level-0 tag on the artist becomes the parent's "(direct)" wedge.
-    assert wedges[("Rock", "Rock (direct)")][0] == 4
+    # Alpha carries Rock *and* its child Indie. The plays are already in the
+    # Rock ring through Indie, so there is no "Rock (direct)" wedge as well --
+    # that wedge doubled the parent ring.
+    assert ("Rock", "Rock (direct)") not in wedges
+    # A level-0 tag with no child tag on the artist is the "(direct)" wedge.
     assert wedges[("Jazz", "Jazz (direct)")] == (3, "Beta (3 plays)")
+    assert out.loc[out["parent"] == "Rock", "value"].sum() == 4
+
+
+def test_sunburst_direct_wedge_for_parent_without_that_child(con) -> None:
+    """A parent tag still counts when the artist's subgenre is under another parent."""
+    # Beta: Jazz (level 0, no child tag) plus Indie (child of Rock and Pop).
+    con.execute("INSERT INTO artist_genres VALUES ('ar2', 3)")
+    out = get_genre_sunburst_rows(PLAYS, con=con)
+    wedges = {(r.parent, r.child): r.value for r in out.itertuples()}
+    assert wedges[("Jazz", "Jazz (direct)")] == 3
+    assert wedges[("Rock", "Indie")] == 7
+
+
+def test_inactive_genres_are_left_out_of_genre_metrics(con) -> None:
+    """Deactivating a genre removes it; its parent tag then counts directly."""
+    con.execute("UPDATE dim_genres SET active = FALSE WHERE name = 'Indie'")
+    wedges = {
+        (r.parent, r.child): r.value for r in get_genre_sunburst_rows(PLAYS, con=con).itertuples()
+    }
+    assert ("Rock", "Indie") not in wedges
+    assert wedges[("Rock", "Rock (direct)")] == 4
+    assert set(get_genre_trends(PLAYS, con=con)["genre"]) == {"Rock", "Jazz"}
+
+    con.execute("UPDATE dim_genres SET active = FALSE WHERE name = 'Rock'")
+    assert set(get_genre_trends(PLAYS, con=con)["genre"]) == {"Jazz"}
 
 
 # --------------------------------------------------------------------------
@@ -219,6 +247,13 @@ def cached_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pa
     with duckdb.connect(str(db)) as c:
         c.execute(DDL_PATH.read_text(encoding="utf-8"))
         c.execute("INSERT INTO dim_tracks (track_id, track_name) VALUES ('t1', 'x'), ('t2', 'y')")
+        # Metadata enrichment targets played tracks only.
+        c.execute("INSERT INTO dim_users (user_id) VALUES ('u0')")
+        c.execute(
+            "INSERT INTO fact_plays (play_id, user_id, track_id, played_at) VALUES "
+            "('p-t1', 'u0', 't1', TIMESTAMP '2024-01-01 09:00:00'), "
+            "('p-t2', 'u0', 't2', TIMESTAMP '2024-01-01 09:05:00')"
+        )
     with ApiCache(cache_dir) as cache:
         cache.put_many(
             "tracks",
@@ -255,6 +290,45 @@ def test_populate_track_metadata_from_cache(cached_db) -> None:
     ]
     # Idempotent: nothing left to fill.
     assert populate_track_metadata(db_path=db, cache_dir=cache_dir)["isrc"] == 0
+
+
+def test_populate_track_metadata_sets_an_isrc_another_track_already_has(cached_db) -> None:
+    """A track added in a later run still gets its ISRC.
+
+    One recording is several track_ids (single, album, deluxe). A leftover
+    guard skipped any ISRC already present in dim_tracks, so only the tracks
+    enriched in the same run ever shared one.
+    """
+    db, cache_dir = cached_db
+    with duckdb.connect(str(db)) as c:
+        c.execute(
+            "INSERT INTO dim_tracks (track_id, track_name, track_isrc, duration_ms, explicit) "
+            "VALUES ('t0', 'w', 'ISRC1', 1000, FALSE)"
+        )
+
+    assert populate_track_metadata(db_path=db, cache_dir=cache_dir)["isrc"] == 2
+    assert _rows(db, "SELECT track_isrc FROM dim_tracks WHERE track_id = 't1'") == [("ISRC1",)]
+
+
+def test_populate_track_albums_on_tracks_that_have_plays(cached_db) -> None:
+    """Setting album_id works on a track that fact_plays already references.
+
+    That is every track in a real database. An index on dim_tracks.album_id
+    made DuckDB run the UPDATE as delete + insert, and the delete violated
+    the foreign key from fact_plays, so `ingest-track-albums` crashed on any
+    database built from DDL.sql.
+    """
+    db, cache_dir = cached_db
+    with duckdb.connect(str(db)) as c:
+        c.execute("INSERT INTO dim_users (user_id) VALUES ('u1')")
+        c.execute(
+            "INSERT INTO fact_plays (play_id, user_id, track_id, played_at) "
+            "VALUES ('p1', 'u1', 't1', TIMESTAMP '2024-01-01 10:00:00')"
+        )
+
+    populate_track_albums(db_path=db, cache_dir=cache_dir)
+
+    assert _rows(db, "SELECT album_id FROM dim_tracks WHERE track_id = 't1'") == [("al1",)]
 
 
 def test_populate_track_albums_and_artists_from_cache(cached_db) -> None:

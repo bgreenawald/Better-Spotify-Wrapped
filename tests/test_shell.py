@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dashboard.callbacks.shell import (
     FILTER_DEFAULTS,
-    build_url_search,
+    SYNC_URL_JS,
     describe_data,
     describe_filters,
     parse_url_state,
@@ -12,17 +12,27 @@ from dashboard.callbacks.shell import (
 from dashboard.components.filters import create_global_settings
 
 
-def test_url_state_round_trips() -> None:
-    search = build_url_search("trends", "ben.greenawald", 2023)
-    assert search == "?tab=trends&user=ben.greenawald&year=2023"
-    assert parse_url_state(search) == {"tab": "trends", "user": "ben.greenawald", "year": "2023"}
+def test_url_state_reads_tab_user_and_year() -> None:
+    assert parse_url_state("?tab=trends&user=alice&year=2023") == {
+        "tab": "trends",
+        "user": "alice",
+        "year": "2023",
+    }
+    # The leading "?" is optional, and a repeated key keeps its first value.
+    assert parse_url_state("tab=social&tab=trends") == {"tab": "social"}
 
 
 def test_url_state_ignores_unknown_and_missing_keys() -> None:
     assert parse_url_state("?evil=1&tab=social") == {"tab": "social"}
+    assert parse_url_state("?tab=&year=2023") == {"year": "2023"}
     assert parse_url_state("") == {}
     assert parse_url_state(None) == {}
-    assert build_url_search("wrapped", None, None) == "?tab=wrapped"
+
+
+def test_url_sync_replaces_history_instead_of_pushing() -> None:
+    """Nothing re-applies a URL after load, so Back must not step through them."""
+    assert "replaceState" in SYNC_URL_JS
+    assert "pushState(" not in SYNC_URL_JS
 
 
 def _text(children) -> list[str]:
@@ -66,11 +76,11 @@ def test_reset_defaults_match_the_controls() -> None:
 
 
 def test_data_status_messages() -> None:
-    assert describe_data("wrapped", {"play_count": 4312}, None, None, "ben", 2023) == (
-        "Showing 4,312 plays for ben in 2023."
+    assert describe_data("wrapped", {"play_count": 4312}, None, None, "alice", 2023) == (
+        "Showing 4,312 plays for alice in 2023."
     )
-    assert describe_data("trends", None, {"play_count": 0}, None, "ben", 2023) == (
-        "No plays match these filters for ben."
+    assert describe_data("trends", None, {"play_count": 0}, None, "alice", 2023) == (
+        "No plays match these filters for alice."
     )
     assert describe_data("social", None, None, {"error": "Select 2–3 users"}, None, None) == (
         "Select 2–3 users"
@@ -79,3 +89,30 @@ def test_data_status_messages() -> None:
     assert describe_data("social", None, None, social, None, None) == (
         "Comparing a (10 plays), b (1,200 plays)"
     )
+
+
+def test_data_status_describes_the_payload_not_the_dropdowns() -> None:
+    """The dropdowns can be ahead of the data; the line must match the numbers shown."""
+    wrapped = {"play_count": 10, "user": "alice", "year": 2022}
+    assert describe_data("wrapped", wrapped, None, None, "bob", 2024) == (
+        "Showing 10 plays for alice in 2022."
+    )
+    trends = {"play_count": 0, "filters": {"user_id": "carol"}}
+    assert describe_data("trends", None, trends, None, "bob", 2024) == (
+        "No plays match these filters for carol."
+    )
+
+
+def test_data_status_for_social_uses_labels_and_notice() -> None:
+    social = {
+        "user_counts": {"u1": 5, "u2": 7},
+        "user_labels": {"u1": "Alice", "u2": "Bob"},
+        "notice": "4 users are selected.",
+    }
+    assert describe_data("social", None, None, social) == (
+        "Comparing Alice (5 plays), Bob (7 plays). 4 users are selected."
+    )
+    assert describe_data("social", None, None, {"user_counts": {"u1": 0, "u2": 0}}) == (
+        "No plays match these filters for the selected users."
+    )
+    assert describe_data("social", None, None, None) == ""

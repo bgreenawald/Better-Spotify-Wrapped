@@ -1,0 +1,3 @@
+include DDL.sql
+include genre_taxonomy_results.json
+include THIRD_PARTY_NOTICES.md

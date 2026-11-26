@@ -10,8 +10,14 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
+    env:
+      # .python-version pins 3.13, and uv prefers it over whatever
+      # `uv python install` fetched. UV_PYTHON outranks .python-version, so
+      # every `uv sync` / `uv run` below uses this leg's interpreter.
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +32,10 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --dev
+        run: uv sync --locked --dev
+
+      - name: Show interpreter
+        run: uv run python -c "import sys; v = '%d.%d' % sys.version_info[:2]; print(sys.version); assert v == '${{ matrix.python-version }}', v"
 
       - name: Run ruff linter
         run: uv run ruff check .
@@ -35,4 +44,6 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Run tests
-        run: uv run python -m pytest tests/ -v
+        # The e2e (Selenium) test needs Chrome; everything else runs here,
+        # including the non-browser create_app() smoke test.
+        run: uv run python -m pytest tests/ -v -m "not e2e"

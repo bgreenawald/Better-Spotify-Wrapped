@@ -237,8 +237,8 @@ def test_ingest_inserts_only_usable_track_plays(db: Path) -> None:
 
     assert res.inserted_plays == 3
     assert res.inserted_tracks == 2  # t1 appears twice
-    assert res.skipped_episodes >= 1
-    assert res.skipped_rows >= 1, "the bad timestamp and NaN URI must be reported"
+    assert res.skipped_episodes == 1
+    assert res.skipped_rows == 2, "the bad timestamp and the NaN URI must both be reported"
 
     c = duckdb.connect(str(db), read_only=True)
     try:
@@ -319,3 +319,164 @@ def test_plays_are_stored_as_naive_utc(db: Path) -> None:
         c.close()
 
     assert got == dt.datetime(2024, 6, 1, 10, 0, 0)
+
+
+# --------------------------------------------------------------------------
+# Numeric timestamps, skipped counts, and stray files in the export folder
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (1717236000, "2024-06-01 10:00:00"),  # seconds
+        (1717236000000, "2024-06-01 10:00:00"),  # milliseconds
+        (1717236000.0, "2024-06-01 10:00:00"),  # a float, as pandas reads a column with gaps
+        (1717236000123.0, "2024-06-01 10:00:00"),
+        ("1717236000", "2024-06-01 10:00:00"),
+        (0, None),  # Spotify's "not offline"
+        (-5, None),
+        (1, None),  # junk the export holds where there is no timestamp
+        (float("inf"), None),
+        (True, None),
+    ],
+)
+def test_to_timestamp_parses_unix_epochs(value, expected) -> None:
+    """Spotify writes offline_timestamp as a number, in seconds or milliseconds.
+
+    Numbers used to fall through to `return None`, so the column was NULL for
+    every play in the database.
+    """
+    assert _to_timestamp(value) == expected
+
+
+def test_to_timestamp_accepts_numpy_scalars_and_ignores_containers() -> None:
+    import numpy as np
+
+    assert _to_timestamp(np.int64(1717236000)) == "2024-06-01 10:00:00"
+    assert _to_timestamp(np.float64(1717236000000)) == "2024-06-01 10:00:00"
+    # pd.isna() of a list is an array, whose truth value raises.
+    assert _to_timestamp([1717236000]) is None
+    assert _to_timestamp({"ts": 1}) is None
+
+
+def test_offline_timestamp_is_stored(db: Path) -> None:
+    """Seconds, milliseconds, zero and missing values, as one export mixes them."""
+    base = {
+        "ms_played": 200000,
+        "master_metadata_track_name": "S",
+        "reason_start": "clickrow",
+        "reason_end": "trackdone",
+    }
+    stamps = [1717236000, 1717236000000, 0, None]
+    _ingest(
+        db,
+        [
+            {
+                **base,
+                "ts": f"2024-06-0{i + 1}T12:00:00Z",
+                "spotify_track_uri": f"spotify:track:o{i}",
+                "offline_timestamp": stamp,
+                "ip_addr": "203.0.113.7",
+            }
+            for i, stamp in enumerate(stamps)
+        ],
+    )
+
+    with duckdb.connect(str(db), read_only=True) as c:
+        got = c.execute("SELECT offline_timestamp FROM fact_plays ORDER BY played_at").fetchall()
+        ips = c.execute("SELECT COUNT(ip_addr) FROM fact_plays").fetchall()[0][0]
+
+    when = dt.datetime(2024, 6, 1, 10, 0, 0)
+    assert [r[0] for r in got] == [when, when, None, None]
+    assert ips == 0, "the export's IP address is not persisted"
+
+
+def test_skipped_counts_include_duplicated_rows(db: Path) -> None:
+    """Deduplicating before counting reported two bad rows as one."""
+    records = _records()
+    episode = next(r for r in records if r.get("episode_name"))
+    bad_ts = next(r for r in records if r["ts"] == "not-a-timestamp")
+    good = records[0]
+
+    res = _ingest(db, [*records, dict(episode), dict(bad_ts), dict(good)])
+
+    assert res.skipped_episodes == 2
+    assert res.skipped_rows == 3  # bad timestamp twice, NaN URI once
+    assert res.inserted_plays == 3
+    assert res.deduped_plays == 1  # the repeated good row
+
+
+def test_episode_with_a_track_uri_is_an_episode_not_a_bad_row(db: Path) -> None:
+    res = _ingest(
+        db,
+        [
+            {
+                "ts": "2024-06-01T10:00:00Z",
+                "spotify_track_uri": "spotify:track:t1",
+                "episode_name": "An Episode",
+            },
+            {"ts": "nope", "spotify_track_uri": None},
+        ],
+    )
+    assert (res.skipped_episodes, res.skipped_rows, res.inserted_plays) == (1, 1, 0)
+
+
+def test_non_history_json_files_are_skipped(tmp_path: Path) -> None:
+    """A whole Spotify export in one folder used to abort on Userdata.json."""
+    _write(
+        tmp_path,
+        "Streaming_History_Audio_2024_0.json",
+        [{"ts": "2024-06-01T10:00:00Z", "spotify_track_uri": "spotify:track:a"}],
+    )
+    (tmp_path / "Userdata.json").write_text('{"username": "x"}', encoding="utf-8")
+    (tmp_path / "YourLibrary.json").write_text('{"tracks": [{"track": "t"}]}', encoding="utf-8")
+    _write(tmp_path, "Playlist1.json", [{"name": "p", "items": []}])
+    _write(tmp_path, "StreamingHistory_music_0.json", [{"endTime": "2024-06-01 10:00"}])
+    (tmp_path / "Broken.json").write_text("{trunc", encoding="utf-8")
+
+    df = load_spotify_history(str(tmp_path))
+
+    assert df["spotify_track_uri"].tolist() == ["spotify:track:a"]
+
+
+def test_renamed_history_file_is_still_read(tmp_path: Path) -> None:
+    """Content decides for unrecognized names, so a renamed export still loads."""
+    _write(
+        tmp_path,
+        "my_plays.json",
+        [{"ts": "2024-06-01T10:00:00Z", "spotify_track_uri": "spotify:track:a"}],
+    )
+    _write(
+        tmp_path,
+        "endsong_0.json",
+        [{"ts": "2024-06-02T10:00:00Z", "spotify_track_uri": "spotify:track:b"}],
+    )
+
+    assert len(load_spotify_history(str(tmp_path))) == 2
+
+
+def test_folder_with_only_non_history_files_yields_usable_columns(tmp_path: Path) -> None:
+    (tmp_path / "Userdata.json").write_text('{"username": "x"}', encoding="utf-8")
+
+    df = load_spotify_history(str(tmp_path))
+
+    assert df.empty
+    assert {"ts", "spotify_track_uri"} <= set(df.columns)
+
+
+def test_reingest_backfills_offline_timestamp_on_existing_plays(db: Path) -> None:
+    """Rows stored before epochs were parsed are repaired by a re-run."""
+    play = {
+        "ts": "2024-06-01T12:00:00Z",
+        "ms_played": 200000,
+        "spotify_track_uri": "spotify:track:o1",
+        "master_metadata_track_name": "S",
+    }
+    _ingest(db, [play])  # as the old code left it: offline_timestamp NULL
+    res = _ingest(db, [{**play, "offline_timestamp": 1717236000}])
+
+    assert (res.inserted_plays, res.deduped_plays) == (0, 1)
+    with duckdb.connect(str(db), read_only=True) as c:
+        got = c.execute("SELECT offline_timestamp FROM fact_plays").fetchall()
+    assert got == [(dt.datetime(2024, 6, 1, 10, 0, 0),)]

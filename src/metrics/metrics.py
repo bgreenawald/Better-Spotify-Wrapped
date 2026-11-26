@@ -11,13 +11,22 @@ from src.metrics.albums import (
     cluster_album_variants,
     compute_album_score,
     is_album_sized,
+    merge_edition_tracklists,
+    normalize_isrc,
 )
 from src.metrics.utils import (
     ARTIST_GENRE_LABELS_SQL,
+    REPRESENTATIVE_ARTIST_SQL,
+    REPRESENTATIVE_TRACK_SQL,
+    artist_key_sql,
     column_exists,
     duck_connection,
+    effective_artist_genres_sql,
+    frame_for_sql,
+    plays_recording_key,
     primary_artist_plays_sql,
-    register_temp,
+    table_exists,
+    temp_views,
     top_names_sql,
     track_play_counts,
     with_track_id,
@@ -25,6 +34,29 @@ from src.metrics.utils import (
 
 logger = logging.getLogger(__name__)
 
+# Result schemas, shared by the populated and the empty return paths so a
+# caller can rely on the columns whether or not there were plays.
+TRACK_COLUMNS = [
+    "track_artist",
+    "track_name",
+    "artist",
+    "artist_id",
+    "play_count",
+    "percentage",
+    "rank",
+    "recording_key",
+    "artist_genres",
+]
+ARTIST_COLUMNS = [
+    "artist",
+    "artist_id",
+    "play_count",
+    "unique_tracks",
+    "percentage",
+    "rank",
+    "artist_key",
+    "artist_genres",
+]
 ALBUM_COLUMNS = [
     "album_name",
     "artist",
@@ -36,6 +68,16 @@ ALBUM_COLUMNS = [
     "release_year",
     "track_details",
 ]
+GENRE_COLUMNS = ["genre", "play_count", "percentage", "top_artists"]
+SUNBURST_COLUMNS = ["parent", "child", "value", "top_artists"]
+DAILY_COLUMNS = ["date", "play_count", "top_play_count", "top_songs"]
+
+_PLAY_TEXT_COLUMNS = (
+    "master_metadata_track_name",
+    "master_metadata_album_artist_name",
+    "artist_id",
+    "track_id",
+)
 
 
 def _limit_clause(limit: int | None) -> tuple[str, list[int]]:
@@ -43,6 +85,31 @@ def _limit_clause(limit: int | None) -> tuple[str, list[int]]:
     if limit is not None and limit > 0:
         return "LIMIT ?", [int(limit)]
     return "", []
+
+
+def _genres_by_artist(filtered_df: pd.DataFrame) -> dict[str, Any]:
+    """Each artist's genre labels as carried on the plays frame.
+
+    Keyed by `artist_id`, or by artist name for a frame that has no ids.
+    Genres belong to the artist, so one lookup per artist is enough; matching
+    on (title, artist, id) as before missed whenever the displayed title was
+    not the one on the row that happened to survive deduplication.
+
+    Args:
+        filtered_df: Plays, possibly without `artist_genres`.
+
+    Returns:
+        Key -> genres. Empty when the frame carries no genres.
+    """
+    key = "artist_id" if "artist_id" in filtered_df.columns else "master_metadata_album_artist_name"
+    if "artist_genres" not in filtered_df.columns or key not in filtered_df.columns:
+        return {}
+    pairs = filtered_df[[key, "artist_genres"]].drop_duplicates(subset=[key])
+    # Normalize the id *before* the final dedup: None and "" (and " x ") are
+    # the same key, and deduplicating first let both through.
+    pairs = pairs.assign(**{key: pairs[key].astype("string").str.strip()})
+    pairs = pairs[pairs[key].notna() & (pairs[key] != "")].drop_duplicates(subset=[key])
+    return dict(zip(pairs[key], pairs["artist_genres"], strict=True))
 
 
 def get_most_played_tracks(
@@ -54,33 +121,22 @@ def get_most_played_tracks(
 ) -> pd.DataFrame:
     """Most played tracks using DuckDB.
 
-    Returns columns: 'track_artist', 'track_name', 'artist', 'artist_id',
-    'artist_genres', 'play_count', 'percentage' (fraction of total plays).
+    Returns the columns in `TRACK_COLUMNS`: 'track_artist', 'track_name',
+    'artist', 'artist_id', 'play_count', 'percentage' (0-100, of all plays),
+    'rank' (dense), 'recording_key' (the identity the row was grouped by; the
+    same key `get_track_trends` reports) and 'artist_genres'.
+
+    `filtered_df` needs `master_metadata_track_name` and
+    `master_metadata_album_artist_name`; `artist_id`, `track_id` (or
+    `spotify_track_uri`) and `artist_genres` are used when present.
     """
     if filtered_df.empty:
-        return pd.DataFrame(
-            columns=[
-                "track_artist",
-                "track_name",
-                "artist",
-                "artist_id",
-                "artist_genres",
-                "play_count",
-                "percentage",
-            ]
-        )
+        return pd.DataFrame(columns=TRACK_COLUMNS)
 
-    with duck_connection(con, db_path) as con:
-        # Work on a reduced view; exclude artist_genres here to avoid object dtype issues in DuckDB
-        df = with_track_id(filtered_df)[
-            [
-                "master_metadata_track_name",
-                "master_metadata_album_artist_name",
-                "artist_id",
-                "track_id",
-            ]
-        ]
-        rel = register_temp(con, "df_tracks_in", df)
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
+        # A reduced frame; artist_genres stays out (DuckDB cannot bind tuples).
+        df = frame_for_sql(with_track_id(filtered_df), (), text=_PLAY_TEXT_COLUMNS)
+        rel = register("df_tracks_in", df)
 
         lim, lim_params = _limit_clause(limit)
         # Tracks are keyed by recording, not by display name. ISRC identifies a
@@ -90,24 +146,15 @@ def get_most_played_tracks(
         # one track_id (up to 9 releases of one recording), and 10,892
         # (name, artist) pairs cover more than one recording -- so keying by
         # either track_id or name alone is wrong in a different direction.
-        # The 9% of tracks without an ISRC fall back to their track_id.
-        # ISRC lives in dim_tracks. When the schema is not attached (a bare
-        # connection holding only the registered frame), fall back to track_id
-        # and then to the title, so the function still works.
-        has_tracks = column_exists(con, "dim_tracks", "track_isrc")
-        isrc_join = "LEFT JOIN dim_tracks dt ON dt.track_id = p.track_id" if has_tracks else ""
-        recording_key = (
-            "COALESCE(NULLIF(TRIM(dt.track_isrc), ''), p.track_id, p.master_metadata_track_name)"
-            if has_tracks
-            else "COALESCE(p.track_id, p.master_metadata_track_name)"
-        )
+        # See `recording_key_sql` for the fallbacks.
+        isrc_join, recording_key = plays_recording_key(con)
         sql = f"""
             WITH keyed AS (
                 SELECT
                     {recording_key} AS recording_key,
                     p.master_metadata_track_name AS track_name,
                     p.master_metadata_album_artist_name AS artist,
-                    COALESCE(p.artist_id, '') AS artist_id
+                    COALESCE(TRIM(p.artist_id), '') AS artist_id
                 FROM {rel} p
                 {isrc_join}
             ), plays AS (
@@ -115,82 +162,40 @@ def get_most_played_tracks(
                     recording_key,
                     COUNT(*) AS play_count,
                     -- A recording can carry slightly different titles across
-                    -- releases; show the most frequent spelling. ORDER BY
-                    -- breaks ties alphabetically: plain MODE() picked
-                    -- arbitrarily, so identical calls could disagree.
-                    MODE(track_name ORDER BY track_name) AS track_name,
-                    MODE(artist ORDER BY artist) AS artist,
-                    MODE(artist_id ORDER BY artist_id) AS artist_id
+                    -- releases; show its most frequent (title, artist, id).
+                    {REPRESENTATIVE_TRACK_SQL} AS shown
                 FROM keyed
                 WHERE recording_key IS NOT NULL
                 GROUP BY 1
             ), totals AS (
                 SELECT SUM(play_count) AS total_plays FROM plays
             )
-            SELECT (p.track_name || ' - ' || p.artist) AS track_artist,
-                   p.track_name, p.artist, p.artist_id,
+            SELECT CONCAT_WS(' - ', p.shown.track_name, p.shown.artist) AS track_artist,
+                   p.shown.track_name AS track_name,
+                   p.shown.artist AS artist,
+                   p.shown.artist_id AS artist_id,
                    p.play_count,
                    -- 0-100, matching every other metric that returns a
                    -- 'percentage' column (artists, genres, trends).
                    ROUND((p.play_count::DOUBLE / NULLIF(t.total_plays, 0)) * 100, 2) AS percentage,
-                   -- Dense, so a tie at the LIMIT boundary is visible rather
-                   -- than silently cut.
-                   DENSE_RANK() OVER (ORDER BY p.play_count DESC) AS rank
+                   -- Dense: tied tracks share a rank. LIMIT counts rows, not
+                   -- ranks, so it can still cut through a tie at the boundary
+                   -- (in the alphabetical order below).
+                   DENSE_RANK() OVER (ORDER BY p.play_count DESC) AS rank,
+                   p.recording_key
             FROM plays p CROSS JOIN totals t
-            ORDER BY p.play_count DESC, track_artist
+            ORDER BY p.play_count DESC, track_artist, p.recording_key
             {lim}
         """
         res = con.execute(sql, lim_params).df()
-        # Bring back artist_genres via a lightweight mapping from the filtered_df
-        try:
-            if "artist_genres" in filtered_df.columns and not res.empty:
-                m = (
-                    filtered_df[
-                        [
-                            "master_metadata_track_name",
-                            "master_metadata_album_artist_name",
-                            "artist_id",
-                            "artist_genres",
-                        ]
-                    ]
-                    .dropna(
-                        subset=["master_metadata_track_name", "master_metadata_album_artist_name"]
-                    )  # type: ignore[list-item]
-                    .drop_duplicates(
-                        subset=[
-                            "master_metadata_track_name",
-                            "master_metadata_album_artist_name",
-                            "artist_id",
-                        ]
-                    )
-                )
-                m = m.rename(
-                    columns={
-                        "master_metadata_track_name": "track_name",
-                        "master_metadata_album_artist_name": "artist",
-                    }
-                )
-                m["artist_id"] = m["artist_id"].fillna("")
-                res = res.merge(
-                    m,
-                    on=["track_name", "artist", "artist_id"],
-                    how="left",
-                )
-        except Exception:
-            logger.warning("Could not attach artist genres to top tracks", exc_info=True)
-            res["artist_genres"] = [() for _ in range(len(res))]
-        # Guarantee artist_genres exists and handle NaNs
-        if not res.empty and "artist_genres" not in res.columns:
-            res["artist_genres"] = [() for _ in range(len(res))]
-        if not res.empty and "artist_genres" in res.columns:
-            # Cannot use fillna with non-scalar tuple/list; coerce per-row instead
-            res["artist_genres"] = res["artist_genres"].apply(
-                lambda v: v if isinstance(v, list | tuple) else ()
-            )
-        # Ensure stable types
-        if not res.empty:
-            res["percentage"] = res["percentage"].fillna(0.0)
-        return res
+
+    genres = _genres_by_artist(filtered_df)
+    lookup = "artist_id" if "artist_id" in filtered_df.columns else "artist"
+    res["artist_genres"] = [
+        v if isinstance(v, list | tuple) else () for v in map(genres.get, res[lookup])
+    ]
+    res["percentage"] = res["percentage"].fillna(0.0)
+    return res[TRACK_COLUMNS]
 
 
 def get_top_albums(
@@ -210,8 +215,7 @@ def get_top_albums(
     4. album_score: MQPC * size_factor
 
     Args:
-        filtered_df: DataFrame already filtered by `filter_songs()` or
-            `get_filtered_plays()`.
+        filtered_df: Plays from `get_filtered_plays()`.
         db_path: Optional DuckDB database path (if `con` not provided).
         con: Optional DuckDB connection to use.
 
@@ -223,11 +227,13 @@ def get_top_albums(
           another release (a compilation, a Greatest Hits) is a different
           track and is credited separately.
         - Editions of one album (Deluxe, Remastered, "Taylor's Version") are
-          merged before scoring: their tracklists are unioned by track name
-          and their play counts summed. The plain title is displayed. Matching
-          is deliberately conservative, since merging discards the distinction
-          between two releases -- a variant whose title differs beyond an
-          edition suffix stays its own row.
+          merged before scoring: their tracklists are unioned -- a track is
+          the same song on two editions when the ISRCs match or, failing
+          that, the titles match once edition suffixes are stripped -- and
+          play counts summed. The plain titles are displayed. Matching of
+          albums is deliberately conservative, since merging discards the
+          distinction between two releases -- a variant whose title differs
+          beyond an edition suffix stays its own row.
         - Excludes short releases (5 or fewer tracks) to prevent singles/EPs
           from dominating. Applied *after* edition merging, so a release is
           judged on its merged tracklist.
@@ -243,30 +249,35 @@ def get_top_albums(
     if filtered_df.empty:
         return pd.DataFrame(columns=ALBUM_COLUMNS)
 
-    with duck_connection(con, db_path) as con:
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
         play_counts = track_play_counts(filtered_df)
         if play_counts.empty:
             return pd.DataFrame(columns=ALBUM_COLUMNS)
 
-        register_temp(con, "df_play_counts", play_counts)
+        register("df_play_counts", play_counts[["track_id", "play_count"]])
+        isrc = "t.track_isrc" if column_exists(con, "dim_tracks", "track_isrc") else "NULL"
 
         # Plays are attributed strictly by track_id. The previous version
         # matched on (track_name, primary_artist), so every album holding a
         # same-named track by that artist received the full play count --
         # compilations, Greatest Hits and each deluxe edition all credited
-        # at once. Editions are instead merged in Python below, by name.
-        sql = """
+        # at once. Editions are instead merged in Python below.
+        sql = f"""
             WITH played AS (
-                SELECT p.track_id, p.play_count, t.album_id
+                -- Summed: the frame can hold one track id under several
+                -- artist ids, and joining those rows as they are would list
+                -- the track once per row.
+                SELECT p.track_id, SUM(p.play_count) AS play_count, ANY_VALUE(t.album_id) AS album_id
                 FROM df_play_counts p
                 JOIN dim_tracks t ON t.track_id = p.track_id
                 WHERE t.album_id IS NOT NULL
+                GROUP BY 1
             ),
             albums_in_scope AS (
                 SELECT DISTINCT album_id FROM played
             ),
             album_tracks AS (
-                SELECT t.album_id, t.track_id, t.track_name
+                SELECT t.album_id, t.track_id, t.track_name, {isrc} AS track_isrc
                 FROM dim_tracks t
                 JOIN albums_in_scope s ON s.album_id = t.album_id
             ),
@@ -293,91 +304,98 @@ def get_top_albums(
                 al.release_year,
                 atr.track_id,
                 atr.track_name,
+                atr.track_isrc,
                 COALESCE(pl.play_count, 0) AS play_count
             FROM album_tracks atr
             JOIN dim_albums al ON al.album_id = atr.album_id
             LEFT JOIN played pl ON pl.track_id = atr.track_id
             LEFT JOIN album_primary_artist pa
                 ON pa.album_id = atr.album_id AND pa.rn = 1
-            ORDER BY atr.album_id, atr.track_name
+            ORDER BY atr.album_id, atr.track_name, atr.track_id
         """
         res = con.execute(sql).df()
 
-        # Process in Python to compute album_score
-        if res.empty:
-            return pd.DataFrame(columns=ALBUM_COLUMNS)
+    if res.empty:
+        return pd.DataFrame(columns=ALBUM_COLUMNS)
 
-        # One record per album_id, carrying its tracklist as {track name:
-        # plays}. Plain dicts rather than a pandas groupby per album: that
-        # cost ~0.5 ms an album, which was 16 s on an all-time selection.
-        per_album: dict[str, dict[str, Any]] = {}
-        for row in res.itertuples(index=False):
-            album = per_album.get(row.album_id)
-            if album is None:
-                album = per_album[row.album_id] = {
-                    "album_name": str(row.album_name or ""),
-                    "artist": str(row.artist or ""),
-                    "release_year": None if pd.isna(row.release_year) else row.release_year,
-                    "tracks": {},
-                }
-            # Sum duplicate track names: a song can appear under more than one id.
-            name = None if pd.isna(row.track_name) else str(row.track_name)
-            album["tracks"][name] = album["tracks"].get(name, 0) + int(row.play_count)
-        records = list(per_album.values())
+    # One record per album_id, carrying its tracklist as {track name:
+    # [plays, isrcs]}. Plain dicts rather than a pandas groupby per album:
+    # that cost ~0.5 ms an album, which was 16 s on an all-time selection.
+    per_album: dict[str, dict[str, Any]] = {}
+    for row in res.itertuples(index=False):
+        album = per_album.get(row.album_id)
+        if album is None:
+            album = per_album[row.album_id] = {
+                "album_name": str(row.album_name or ""),
+                "artist": str(row.artist or ""),
+                "release_year": None if pd.isna(row.release_year) else row.release_year,
+                "tracks": {},
+            }
+        # Within one release, sum duplicate track names: a song can appear
+        # under more than one id.
+        name = None if pd.isna(row.track_name) else str(row.track_name)
+        track = album["tracks"].setdefault(name, [0, set()])
+        track[0] += int(row.play_count)
+        isrc_code = normalize_isrc(row.track_isrc)
+        if isrc_code:
+            track[1].add(isrc_code)
+    records = list(per_album.values())
 
-        # Merge editions of the same album (Deluxe, Remastered, Taylor's
-        # Version, ...) before scoring or applying the length threshold.
-        clusters = cluster_album_variants(
-            [a["album_name"] for a in records],
-            [a["artist"] for a in records],
+    # Merge editions of the same album (Deluxe, Remastered, Taylor's
+    # Version, ...) before scoring or applying the length threshold.
+    clusters = cluster_album_variants(
+        [a["album_name"] for a in records],
+        [a["artist"] for a in records],
+    )
+
+    albums = []
+    for cluster in clusters:
+        members = [records[i] for i in cluster]
+
+        # A song appearing on the standard and the deluxe edition is one
+        # song, and its plays are the sum of what each edition's track id
+        # received.
+        merged = merge_edition_tracklists(
+            [
+                [(name, plays, isrcs) for name, (plays, isrcs) in member["tracks"].items()]
+                for member in members
+            ]
         )
 
-        albums = []
-        for cluster in clusters:
-            members = [records[i] for i in cluster]
+        total_tracks = len(merged)
+        # Applied here, after merging, rather than in SQL before it.
+        if not is_album_sized(total_tracks):
+            continue
 
-            # Union the tracklists by name; a song appearing on the standard
-            # and the deluxe edition is one song, and its plays are the sum
-            # of what each edition's track id received.
-            merged: dict[str | None, int] = {}
-            for member in members:
-                for name, plays in member["tracks"].items():
-                    merged[name] = merged.get(name, 0) + plays
+        score = compute_album_score([plays for _, plays in merged])
+        years = [m["release_year"] for m in members if m["release_year"] is not None]
+        # Most played first; ties alphabetical, unnamed tracks last.
+        ranked = sorted(merged, key=lambda kv: (-kv[1], kv[0] is None, kv[0] or ""))
 
-            total_tracks = len(merged)
-            # Applied here, after merging, rather than in SQL before it.
-            if not is_album_sized(total_tracks):
-                continue
+        albums.append(
+            {
+                "album_name": canonical_album_name([m["album_name"] for m in members]),
+                "artist": members[0]["artist"],
+                "album_score": score.album_score,
+                "mqpc": score.mqpc,
+                "t_eff_capped": score.t_eff_capped,
+                "total_tracks": total_tracks,
+                "tracks_played": sum(1 for _, plays in merged if plays > 0),
+                "release_year": min(years) if years else None,
+                "track_details": [
+                    {
+                        "track_name": name if name is not None else f"Track {i + 1}",
+                        "play_count": plays,
+                    }
+                    for i, (name, plays) in enumerate(ranked)
+                ],
+            }
+        )
 
-            score = compute_album_score(list(merged.values()))
-            years = [m["release_year"] for m in members if m["release_year"] is not None]
-            # Most played first; ties alphabetical, unnamed tracks last.
-            ranked = sorted(merged.items(), key=lambda kv: (-kv[1], kv[0] is None, kv[0] or ""))
-
-            albums.append(
-                {
-                    "album_name": canonical_album_name([m["album_name"] for m in members]),
-                    "artist": members[0]["artist"],
-                    "album_score": score.album_score,
-                    "mqpc": score.mqpc,
-                    "t_eff_capped": score.t_eff_capped,
-                    "total_tracks": total_tracks,
-                    "tracks_played": sum(1 for plays in merged.values() if plays > 0),
-                    "release_year": min(years) if years else None,
-                    "track_details": [
-                        {
-                            "track_name": name if name is not None else f"Track {i + 1}",
-                            "play_count": plays,
-                        }
-                        for i, (name, plays) in enumerate(ranked)
-                    ],
-                }
-            )
-
-        result_df = pd.DataFrame(albums)
-        if not result_df.empty:
-            result_df = result_df.sort_values("album_score", ascending=False)
-        return result_df
+    # Built with the columns named, so "nothing album-sized" is an empty
+    # frame with the usual schema rather than one with no columns at all.
+    result_df = pd.DataFrame(albums, columns=ALBUM_COLUMNS)
+    return result_df.sort_values("album_score", ascending=False, kind="stable")
 
 
 def get_top_artist_genres(
@@ -407,19 +425,24 @@ def get_top_artist_genres(
         `play_count` counts a play once for every genre tag on its primary
         artist, so an artist tagged with three genres contributes to three
         rows. The column therefore sums to more than the number of plays.
+        A parent genre is not counted alongside its own subgenre: an artist
+        tagged "Indie Rock" and "Rock" counts under "Indie Rock" only (see
+        `EFFECTIVE_ARTIST_GENRES_SQL`). Inactive genres are left out.
         `percentage` is a share of that genre-tagged total -- not of plays --
         so it sums to 100%.
     """
-    empty = pd.DataFrame(columns=["genre", "play_count", "percentage", "top_artists"])
-    with duck_connection(con, db_path) as con:
+    if filtered_df.empty:
+        return pd.DataFrame(columns=GENRE_COLUMNS)
+
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
         play_counts = track_play_counts(filtered_df)
         if unique_tracks:
             # Each unique track contributes exactly 1
             play_counts = play_counts.assign(play_count=1)
         if play_counts.empty:
-            return empty
+            return pd.DataFrame(columns=GENRE_COLUMNS)
 
-        rel = register_temp(con, "df_play_counts", play_counts)
+        rel = register("df_play_counts", play_counts)
         plays_sql = primary_artist_plays_sql(rel, play_counts)
 
         # One pass over the genre-tagged plays: per (genre, artist) totals,
@@ -431,7 +454,7 @@ def get_top_artist_genres(
                        SUM(p.play_count) AS play_count
                 FROM {plays_sql} p
                 JOIN dim_artists a ON a.artist_id = p.artist_id
-                JOIN artist_genres ag ON ag.artist_id = p.artist_id
+                JOIN {effective_artist_genres_sql(con)} ag ON ag.artist_id = p.artist_id
                 JOIN dim_genres g ON g.genre_id = ag.genre_id
                 GROUP BY 1, 2
             ),
@@ -452,7 +475,7 @@ def get_top_artist_genres(
         out = con.execute(sql, [int(top_artists_per_genre)]).df()
 
     if out.empty:
-        return empty
+        return pd.DataFrame(columns=GENRE_COLUMNS)
 
     # A play is counted once per genre tag on its artist, so the genre
     # counts deliberately sum to more than the number of plays. Dividing
@@ -462,8 +485,7 @@ def get_top_artist_genres(
     # sums to 100%.
     genre_total = int(out["play_count"].sum())
     out["percentage"] = (out["play_count"] / genre_total * 100).round(2) if genre_total else 0.0
-    result = out[["genre", "play_count", "percentage", "top_artists"]]
-    return result.sort_values(["play_count", "genre"], ascending=[False, True])
+    return out[GENRE_COLUMNS].sort_values(["play_count", "genre"], ascending=[False, True])
 
 
 def get_genre_sunburst_rows(
@@ -475,22 +497,28 @@ def get_genre_sunburst_rows(
     """Return rows suitable for a two-level genre sunburst with top artists per wedge.
 
     Each level-1 genre is a wedge under every parent it has in
-    `genre_hierarchy`; a level-0 tag on an artist becomes its parent's
-    "<Parent> (direct)" wedge. A wedge's value counts each play once.
+    `genre_hierarchy`. A level-0 tag becomes its parent's "<Parent> (direct)"
+    wedge, but only for an artist with no subgenre tag under that parent --
+    otherwise the artist's plays were in the parent ring twice, once through
+    the subgenre and once "direct". A wedge's value counts each play once.
+    Inactive genres are left out.
 
     Columns: 'parent' (level-0 name), 'child' (level-1 name or '<Parent> (direct)'),
     'value' (plays), 'top_artists' (top 2 artists as "Name (plays)" formatted).
-    """
-    columns = ["parent", "child", "value", "top_artists"]
-    if filtered_df.empty or (con is None and db_path is None):
-        return pd.DataFrame(columns=columns)
 
-    with duck_connection(con, db_path) as con:
+    Raises:
+        ValueError: If there are plays but neither `con` nor `db_path`, as
+            for every other metric here.
+    """
+    if filtered_df.empty:
+        return pd.DataFrame(columns=SUNBURST_COLUMNS)
+
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
         play_counts = track_play_counts(filtered_df)
         if play_counts.empty:
-            return pd.DataFrame(columns=columns)
+            return pd.DataFrame(columns=SUNBURST_COLUMNS)
 
-        rel = register_temp(con, "df_play_counts", play_counts)
+        rel = register("df_play_counts", play_counts)
         plays_sql = primary_artist_plays_sql(rel, play_counts)
 
         # The plays are joined to their genres once, in `tagged`; the earlier
@@ -501,7 +529,7 @@ def get_genre_sunburst_rows(
             WITH tagged AS (
                 SELECT p.play_count, a.artist_name, g.genre_id, g.name, g.level
                 FROM {plays_sql} p
-                JOIN artist_genres ag ON ag.artist_id = p.artist_id
+                JOIN {effective_artist_genres_sql(con)} ag ON ag.artist_id = p.artist_id
                 JOIN dim_genres g ON g.genre_id = ag.genre_id
                 LEFT JOIN dim_artists a ON a.artist_id = p.artist_id
                 WHERE g.level IN (0, 1)
@@ -511,7 +539,7 @@ def get_genre_sunburst_rows(
                 FROM tagged t
                 JOIN genre_hierarchy gh ON gh.child_genre_id = t.genre_id
                 JOIN dim_genres pg ON pg.genre_id = gh.parent_genre_id
-                WHERE t.level = 1
+                WHERE t.level = 1 AND COALESCE(pg.active, TRUE)
                 UNION ALL
                 SELECT name, name || ' (direct)', play_count, artist_name
                 FROM tagged
@@ -523,10 +551,12 @@ def get_genre_sunburst_rows(
                 GROUP BY 1, 2, 3
             ),
             ranked AS (
+                -- Unnamed artists rank last, so they cannot take one of the
+                -- two named slots and then be filtered out of it.
                 SELECT *,
                        ROW_NUMBER() OVER (
                            PARTITION BY parent, child
-                           ORDER BY play_count DESC, artist_name
+                           ORDER BY artist_name IS NULL, play_count DESC, artist_name
                        ) AS rn
                 FROM artist_totals
             )
@@ -541,7 +571,7 @@ def get_genre_sunburst_rows(
             GROUP BY 1, 2
             ORDER BY parent, value DESC, child
         """
-        return con.execute(sql).df()
+        return con.execute(sql).df()[SUNBURST_COLUMNS]
 
 
 def get_most_played_artists(
@@ -553,31 +583,24 @@ def get_most_played_artists(
 ) -> pd.DataFrame:
     """Most played artists with unique track counts using DuckDB.
 
-    Returns columns: 'artist', 'artist_id', 'artist_genres', 'play_count',
-    'unique_tracks', 'percentage' (as percent with 2 decimals to match prior behavior).
+    Returns the columns in `ARTIST_COLUMNS`: 'artist', 'artist_id',
+    'play_count', 'unique_tracks' (distinct recordings), 'percentage' (0-100,
+    of the plays that name an artist), 'rank' (dense), 'artist_key' (the
+    identity the row was grouped by; the same key `get_artist_trends`
+    reports) and 'artist_genres' (a list).
+
+    `filtered_df` needs `master_metadata_album_artist_name` and
+    `master_metadata_track_name`; `artist_id`, `track_id` (or
+    `spotify_track_uri`) and `artist_genres` are used when present. Plays
+    that name no artist at all are left out rather than pooled into one row.
     """
     if filtered_df.empty:
-        return pd.DataFrame(
-            columns=[
-                "artist",
-                "artist_id",
-                "artist_genres",
-                "play_count",
-                "unique_tracks",
-                "percentage",
-            ]
-        )
+        return pd.DataFrame(columns=ARTIST_COLUMNS)
 
-    with duck_connection(con, db_path) as con:
-        df = with_track_id(filtered_df)[
-            [
-                "master_metadata_album_artist_name",
-                "master_metadata_track_name",
-                "artist_id",
-                "track_id",
-            ]
-        ]
-        rel = register_temp(con, "df_artist_in", df)
+    genres: dict[str, Any] = {}
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
+        df = frame_for_sql(with_track_id(filtered_df), (), text=_PLAY_TEXT_COLUMNS)
+        rel = register("df_artist_in", df)
 
         lim, lim_params = _limit_clause(limit)
         # Keyed by artist_id, not by display name: an artist who changed name
@@ -585,113 +608,74 @@ def get_most_played_artists(
         # Rows with no artist_id fall back to the name so they are still
         # counted. unique_tracks counts distinct recordings (ISRC) rather than
         # distinct titles, to match how tracks are keyed.
-        has_tracks_a = column_exists(con, "dim_tracks", "track_isrc")
-        isrc_join_a = "LEFT JOIN dim_tracks dt ON dt.track_id = p.track_id" if has_tracks_a else ""
-        recording_key_a = (
-            "COALESCE(NULLIF(TRIM(dt.track_isrc), ''), p.track_id, p.master_metadata_track_name)"
-            if has_tracks_a
-            else "COALESCE(p.track_id, p.master_metadata_track_name)"
-        )
+        isrc_join, recording_key = plays_recording_key(con)
+        artist_key = artist_key_sql("p.artist_id", "p.master_metadata_album_artist_name")
         sql = f"""
             WITH keyed AS (
                 SELECT
-                    CASE
-                        WHEN COALESCE(TRIM(p.artist_id), '') <> ''
-                            THEN 'id:' || TRIM(p.artist_id)
-                        ELSE 'name:' || COALESCE(p.master_metadata_album_artist_name, '')
-                    END AS artist_key,
+                    {artist_key} AS artist_key,
                     p.master_metadata_album_artist_name AS artist,
-                    COALESCE(p.artist_id, '') AS artist_id,
-                    {recording_key_a} AS recording_key
+                    COALESCE(TRIM(p.artist_id), '') AS artist_id,
+                    {recording_key} AS recording_key
                 FROM {rel} p
-                {isrc_join_a}
+                {isrc_join}
             ), stats AS (
                 SELECT
                     artist_key,
-                    MODE(artist ORDER BY artist) AS artist,
-                    MODE(artist_id ORDER BY artist_id) AS artist_id,
+                    {REPRESENTATIVE_ARTIST_SQL} AS shown,
                     COUNT(*) AS play_count,
                     COUNT(DISTINCT recording_key) AS unique_tracks
                 FROM keyed
+                WHERE artist_key IS NOT NULL
                 GROUP BY 1
             ), totals AS (
                 SELECT SUM(play_count) AS total_plays FROM stats
             )
-            SELECT s.artist, s.artist_id, s.play_count, s.unique_tracks,
+            SELECT s.shown.artist AS artist, s.shown.artist_id AS artist_id,
+                   s.play_count, s.unique_tracks,
                    ROUND((s.play_count::DOUBLE / NULLIF(t.total_plays, 0)) * 100, 2) AS percentage,
-                   -- Dense, so a tie at the LIMIT boundary is visible.
-                   DENSE_RANK() OVER (ORDER BY s.play_count DESC) AS rank
+                   -- Dense: tied artists share a rank. LIMIT counts rows, not
+                   -- ranks, so it can still cut through a tie at the boundary.
+                   DENSE_RANK() OVER (ORDER BY s.play_count DESC) AS rank,
+                   s.artist_key
             FROM stats s CROSS JOIN totals t
-            ORDER BY s.play_count DESC, s.artist
+            ORDER BY s.play_count DESC, s.shown.artist, s.artist_key
             {lim}
         """
         res = con.execute(sql, lim_params).df()
-        # Attach artist_genres directly from DB taxonomy to avoid reliance on input frame
-        try:
-            if not res.empty:
-                aid = res[["artist_id"]].assign(
-                    artist_id=lambda d: d["artist_id"].fillna("").astype(str).str.strip(),
-                )
-                aid = aid[aid["artist_id"] != ""].drop_duplicates()
-                if not aid.empty:
-                    rel_ids = register_temp(con, "rel_artist_ids", aid)
-                    # artist_genres.artist_id is a foreign key to dim_artists,
-                    # so it joins on the bare ID; no normalization is needed.
-                    genres_map = con.execute(
-                        f"""
-                        SELECT l.artist_id, l.artist_genres
-                        FROM ({ARTIST_GENRE_LABELS_SQL}) l
-                        JOIN {rel_ids} r ON r.artist_id = l.artist_id
-                        """
-                    ).df()
-                    if not genres_map.empty:
-                        res = res.merge(genres_map, on="artist_id", how="left")
-        except Exception:
-            # Genres are decoration on this result, so keep the rows -- but say
-            # so, since a silent miss here reads as "my genres disappeared".
-            logger.warning("Could not attach artist genres", exc_info=True)
 
-    # Fallback to input-mapped genres if still missing
-    if "artist_genres" not in res.columns:
-        try:
-            if "artist_genres" in filtered_df.columns and not res.empty:
-                res["artist_id"] = res["artist_id"].fillna("").astype(str)
-                m = (
-                    filtered_df[
-                        [
-                            "master_metadata_album_artist_name",
-                            "artist_id",
-                            "artist_genres",
-                        ]
-                    ]
-                    .drop_duplicates(subset=["master_metadata_album_artist_name", "artist_id"])
-                    .rename(columns={"master_metadata_album_artist_name": "artist"})
-                )
-                m["artist_id"] = m["artist_id"].fillna("").astype(str)
-                res = res.merge(m, on=["artist", "artist_id"], how="left")
-        except Exception:
-            logger.warning("Could not attach artist genres from the input frame", exc_info=True)
-    # Normalize column to list for downstream formatting
-    if "artist_genres" not in res.columns:
-        res["artist_genres"] = [[] for _ in range(len(res))]
-    else:
-
-        def _to_list(v):
+        # Genres come from the taxonomy in the database, not the input frame.
+        ids = sorted({a for a in res["artist_id"] if a})
+        if ids and table_exists(con, "artist_genres") and table_exists(con, "genre_hierarchy"):
             try:
-                if v is None:
-                    return []
-                if isinstance(v, list | tuple | set):
-                    return list(v)
-                if hasattr(v, "__iter__") and not isinstance(v, str | bytes | dict):
-                    return list(v)
-            except (TypeError, ValueError):
-                pass  # Not iterable after all; fall through to the default.
-            return []
+                rel_ids = register(
+                    "rel_artist_ids", pd.DataFrame({"artist_id": pd.Series(ids, dtype="string")})
+                )
+                # artist_genres.artist_id is a foreign key to dim_artists,
+                # so it joins on the bare ID; no normalization is needed.
+                genres_map = con.execute(
+                    f"""
+                    SELECT l.artist_id, l.artist_genres
+                    FROM ({ARTIST_GENRE_LABELS_SQL}) l
+                    JOIN {rel_ids} r ON r.artist_id = l.artist_id
+                    """
+                ).fetchall()
+                genres = dict(genres_map)
+            except Exception:
+                # Genres are decoration on this result, so keep the rows -- but say
+                # so, since a silent miss here reads as "my genres disappeared".
+                logger.warning("Could not attach artist genres", exc_info=True)
 
-        res["artist_genres"] = res["artist_genres"].apply(_to_list)
-    if not res.empty:
-        res["percentage"] = res["percentage"].fillna(0.0)
-    return res
+    lookup = "artist_id"
+    if not genres:
+        # No taxonomy in this database: fall back to what the frame carries.
+        genres = _genres_by_artist(filtered_df)
+        lookup = "artist_id" if "artist_id" in filtered_df.columns else "artist"
+    res["artist_genres"] = [
+        list(v) if isinstance(v, list | tuple | set) else [] for v in map(genres.get, res[lookup])
+    ]
+    res["percentage"] = res["percentage"].fillna(0.0)
+    return res[ARTIST_COLUMNS]
 
 
 def get_playcount_by_day(
@@ -707,37 +691,77 @@ def get_playcount_by_day(
     day whose top song was played only once, which on a normal year hid most
     of the calendar.
 
+    Songs are counted by recording (the key `get_most_played_tracks` uses),
+    so one song played from two releases is one song here too, and two songs
+    sharing a title are two.
+
+    Args:
+        filtered_df: Plays with `ts`, `master_metadata_track_name` and
+            `master_metadata_album_artist_name`; `track_id` and `artist_id`
+            are used when present.
+        db_path: Optional DuckDB database path (if `con` not provided).
+        con: Optional DuckDB connection to use.
+        max_songs: How many tied songs to name; at least one is always named.
+
     Returns:
         Columns 'date', 'play_count' (all plays that day), 'top_play_count'
         (plays of the day's most-played song), and 'top_songs' ("Track -
         Artist" for up to `max_songs` songs tied at the top, comma-separated,
         then "and N more" when more tied), ordered by date.
     """
-    columns = ["date", "play_count", "top_play_count", "top_songs"]
     if filtered_df.empty:
-        return pd.DataFrame(columns=columns)
+        return pd.DataFrame(columns=DAILY_COLUMNS)
+    # Zero or a negative count sliced nothing (or from the wrong end) and
+    # still appended "and N more".
+    max_songs = max(1, int(max_songs))
 
-    with duck_connection(con, db_path) as con:
-        df = filtered_df[["ts", "master_metadata_track_name", "master_metadata_album_artist_name"]]
-        rel = register_temp(con, "df_daily_in", df)
+    with duck_connection(con, db_path) as con, temp_views(con) as register:
+        df = frame_for_sql(with_track_id(filtered_df), ("ts",), text=_PLAY_TEXT_COLUMNS)
+        rel = register("df_daily_in", df)
+        isrc_join, recording_key = plays_recording_key(con)
         sql = f"""
-            WITH songs AS (
-                SELECT CAST(ts AS DATE) AS date,
-                       CONCAT_WS(' - ', master_metadata_track_name,
-                                 master_metadata_album_artist_name) AS song,
-                       COUNT(*) AS plays
-                FROM {rel}
+            WITH keyed AS (
+                SELECT CAST(p.ts AS DATE) AS date,
+                       {recording_key} AS recording_key,
+                       p.master_metadata_track_name AS track_name,
+                       p.master_metadata_album_artist_name AS artist,
+                       COALESCE(TRIM(p.artist_id), '') AS artist_id
+                FROM {rel} p
+                {isrc_join}
+                WHERE p.ts IS NOT NULL
+            ), names AS (
+                -- CONCAT_WS skips a missing side; `||` would null the label.
+                SELECT recording_key,
+                       CONCAT_WS(' - ', shown.track_name, shown.artist) AS song
+                FROM (
+                    SELECT recording_key, {REPRESENTATIVE_TRACK_SQL} AS shown
+                    FROM keyed
+                    WHERE recording_key IS NOT NULL
+                    GROUP BY 1
+                )
+            ), songs AS (
+                SELECT date, recording_key, COUNT(*) AS plays
+                FROM keyed
                 GROUP BY 1, 2
             ), days AS (
-                SELECT date, SUM(plays) AS play_count, MAX(plays) AS top_play_count
+                -- Plays that identify no song count toward the day, but
+                -- cannot be its top song.
+                SELECT date,
+                       SUM(plays) AS play_count,
+                       COALESCE(MAX(plays) FILTER (WHERE recording_key IS NOT NULL), 0)
+                           AS top_play_count
                 FROM songs
                 GROUP BY 1
             ), tops AS (
                 SELECT d.date, d.play_count, d.top_play_count,
-                       LIST(s.song ORDER BY s.song)
-                           FILTER (WHERE s.plays = d.top_play_count AND s.song <> '') AS tied
+                       COALESCE(
+                           LIST(n.song ORDER BY n.song, s.recording_key)
+                               FILTER (WHERE s.plays = d.top_play_count AND n.song <> ''),
+                           []
+                       ) AS tied
                 FROM days d
                 JOIN songs s ON s.date = d.date
+                LEFT JOIN names n ON n.recording_key = s.recording_key
                 GROUP BY 1, 2, 3
             )
             -- On a quiet day every song ties at one play, so the full list
@@ -745,10 +769,10 @@ def get_playcount_by_day(
             SELECT date,
                    CAST(play_count AS BIGINT) AS play_count,
                    CAST(top_play_count AS BIGINT) AS top_play_count,
-                   COALESCE(ARRAY_TO_STRING(LIST_SLICE(tied, 1, ?), ', '), '')
+                   ARRAY_TO_STRING(LIST_SLICE(tied, 1, ?), ', ')
                        || CASE WHEN LEN(tied) > ? THEN ' and ' || (LEN(tied) - ?) || ' more'
                                ELSE '' END AS top_songs
             FROM tops
             ORDER BY date
         """
-        return con.execute(sql, [max_songs] * 3).df()
+        return con.execute(sql, [max_songs] * 3).df()[DAILY_COLUMNS]

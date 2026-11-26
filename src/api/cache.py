@@ -8,7 +8,8 @@ the cache root, zlib-compressed (5-16x smaller than the JSON), with:
 
 - atomic writes and multi-process safety from SQLite transactions, replacing
   the temp-file-and-rename scheme;
-- the negative cache (IDs Spotify cannot resolve) as a table;
+- the negative cache (IDs Spotify cannot resolve) as a table, kept disjoint
+  from the items: storing an item clears its dead row;
 - a one-time import of an existing per-file cache the first time a category
   is used. The old files are read, never modified or deleted; once the import
   has run they can be removed by hand.
@@ -77,7 +78,15 @@ def _encode(item: dict[str, Any]) -> bytes:
 
 
 def _decode(payload: bytes) -> dict[str, Any]:
-    return json.loads(zlib.decompress(payload))
+    """Decode one payload, raising ValueError for anything that is not a JSON object.
+
+    Valid JSON that is not an object (`null`, a list, a string) used to be
+    returned as if it were an item, and the caller's `.get()` then crashed.
+    """
+    val = json.loads(zlib.decompress(payload))
+    if not isinstance(val, dict):
+        raise ValueError(f"cached payload is a {type(val).__name__}, not an object")
+    return val
 
 
 class ApiCache:
@@ -224,16 +233,30 @@ class ApiCache:
                 self._conn.executemany(
                     "INSERT OR REPLACE INTO items (category, id, payload) VALUES (?, ?, ?)", rows
                 )
+                # An ID that now resolves is no longer dead. Left in place, a
+                # stale `dead` row hid the freshly stored item from every
+                # reader that consults the negative cache.
+                self._conn.executemany(
+                    "DELETE FROM dead WHERE category = ? AND id = ?",
+                    [(row[0], row[1]) for row in rows],
+                )
         return len(rows)
 
     def mark_dead(self, category: str, item_ids: Iterable[str]) -> None:
-        """Record IDs the API could not resolve, so they are not requested again."""
+        """Record IDs the API could not resolve, so they are not requested again.
+
+        An ID that has a cached item is left alone: the item is the stronger
+        evidence, and the two tables must not disagree.
+        """
         self._ensure_imported(category)
         rows = [(category, str(i)) for i in item_ids]
         if rows:
             with self._lock, self._conn:
                 self._conn.executemany(
-                    "INSERT OR IGNORE INTO dead (category, id) VALUES (?, ?)", rows
+                    "INSERT OR IGNORE INTO dead (category, id) "
+                    "SELECT ?1, ?2 WHERE NOT EXISTS "
+                    "(SELECT 1 FROM items WHERE category = ?1 AND id = ?2)",
+                    rows,
                 )
 
     def _delete(self, category: str, item_ids: list[str]) -> None:
@@ -246,20 +269,40 @@ class ApiCache:
     # -- legacy import -------------------------------------------------------
 
     def _ensure_imported(self, category: str) -> None:
-        """Import `<root>/<category>/` from the old one-file-per-ID layout, once."""
+        """Import `<root>/<category>/` from the old one-file-per-ID layout, once.
+
+        The check and the import run inside one `BEGIN IMMEDIATE` transaction.
+        The in-memory `_imported` set is only this process's view: two
+        processes started together both saw the category as not imported and
+        both ran the import, the slower one re-reading every legacy file and
+        re-adding legacy dead markers over what the faster one had since
+        fetched. Holding the write lock makes the second process wait, then
+        find the `imported` row and skip.
+        """
         if category not in CATEGORIES:
             raise ValueError(f"Unknown cache category {category!r}")
         if category in self._imported:
             return
+        items = dead = unreadable = 0
+        legacy = self.root / category
         with self._lock:
             if category in self._imported:
                 return
-            legacy = self.root / category
-            items, dead, unreadable = self._import_dir(legacy) if legacy.is_dir() else (0, 0, 0)
-            with self._conn:
-                self._conn.execute(
-                    "INSERT OR IGNORE INTO imported (category) VALUES (?)", (category,)
-                )
+            self._begin_immediate()
+            try:
+                done = self._conn.execute(
+                    "SELECT 1 FROM imported WHERE category = ?", (category,)
+                ).fetchone()
+                if done is None:
+                    if legacy.is_dir():
+                        items, dead, unreadable = self._import_dir(legacy)
+                    self._conn.execute(
+                        "INSERT OR IGNORE INTO imported (category) VALUES (?)", (category,)
+                    )
+                self._conn.commit()
+            except BaseException:
+                self._conn.rollback()
+                raise
             self._imported.add(category)
         if items or dead:
             logger.warning(
@@ -278,17 +321,33 @@ class ApiCache:
                 category,
             )
 
+    def _begin_immediate(self) -> None:
+        """Take the write lock now, waiting out another process's import (lock held)."""
+        while True:
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                return
+            except sqlite3.OperationalError as e:
+                # The busy timeout (60s) expired; a large legacy import in
+                # another process can legitimately hold the lock for longer.
+                if "locked" not in str(e).lower() and "busy" not in str(e).lower():
+                    raise
+                logger.info("Cache is locked by another process; still waiting")
+
     def _import_dir(self, legacy: Path) -> tuple[int, int, int]:
-        """Copy one legacy category directory into the database (lock held)."""
+        """Copy one legacy category directory into the database.
+
+        Runs inside the caller's transaction (thread lock and SQLite write
+        lock both held), so it must not commit.
+        """
         category = legacy.name
         items = unreadable = 0
         batch: list[tuple[str, str, bytes]] = []
 
         def flush() -> None:
-            with self._conn:
-                self._conn.executemany(
-                    "INSERT OR IGNORE INTO items (category, id, payload) VALUES (?, ?, ?)", batch
-                )
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO items (category, id, payload) VALUES (?, ?, ?)", batch
+            )
             batch.clear()
 
         with os.scandir(legacy) as entries:
@@ -320,9 +379,11 @@ class ApiCache:
             else []
         )
         if dead_ids:
-            with self._conn:
-                self._conn.executemany(
-                    "INSERT OR IGNORE INTO dead (category, id) VALUES (?, ?)",
-                    [(category, i) for i in dead_ids],
-                )
+            # A marker for an ID that also has a cached item is stale.
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO dead (category, id) "
+                "SELECT ?1, ?2 WHERE NOT EXISTS "
+                "(SELECT 1 FROM items WHERE category = ?1 AND id = ?2)",
+                [(category, i) for i in dead_ids],
+            )
         return items, len(dead_ids), unreadable

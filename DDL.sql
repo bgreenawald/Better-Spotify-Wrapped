@@ -14,17 +14,22 @@
 --
 -- Keep this file honest: a table nothing touches belongs in git history, not
 -- here, because DDL doubles as the project's description of itself.
+--
+-- Columns marked "unused" below are never written by the pipeline (NULL) and
+-- never read. They stay because CREATE TABLE IF NOT EXISTS cannot remove a column
+-- from a database that already exists, so dropping them here would only make
+-- new and old databases differ; do not build on them.
 
 CREATE TABLE IF NOT EXISTS dim_users (
   user_id         TEXT PRIMARY KEY,      -- internal UUID
   display_name    TEXT,
-  country         TEXT,
+  country         TEXT,                  -- unused
   created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS dim_tracks (
   track_id         TEXT PRIMARY KEY, -- Spotify ID
-  track_mbid TEXT,
+  track_mbid       TEXT,                   -- unused
   track_isrc       TEXT,
   track_name       TEXT NOT NULL,
   album_id         TEXT,                   -- Spotify ID (album)
@@ -37,7 +42,7 @@ CREATE TABLE IF NOT EXISTS dim_albums (
   album_id         TEXT PRIMARY KEY,       -- Spotify ID
   album_name       TEXT NOT NULL,
   release_year     INT,
-  label            TEXT
+  label            TEXT                    -- unused
 );
 
 CREATE TABLE IF NOT EXISTS dim_artists (
@@ -58,12 +63,12 @@ CREATE TABLE IF NOT EXISTS fact_plays (
   user_id       TEXT NOT NULL REFERENCES dim_users(user_id),
   track_id      TEXT NOT NULL REFERENCES dim_tracks(track_id),
   played_at     TIMESTAMP NOT NULL,
-  context_type  TEXT,                     -- playlist | album | radio | unknown
-  context_id    TEXT,
+  context_type  TEXT,                     -- unused (not in the export)
+  context_id    TEXT,                     -- unused (not in the export)
   device_type   TEXT,
   duration_ms   INT,                      -- actual listened ms
   conn_country  TEXT,                     -- from export: connection country
-  ip_addr       TEXT,                     -- from export: IP address
+  ip_addr       TEXT,                     -- unused: the export's IP address is deliberately not stored
   reason_start  TEXT,                     -- from export: reason_start
   reason_end    TEXT,                     -- from export: reason_end
   shuffle       BOOLEAN,                  -- from export
@@ -130,11 +135,17 @@ CREATE TABLE IF NOT EXISTS artist_genres (
 -- fact_plays: frequent filters by user_id and played_at, and joins by track_id
 CREATE INDEX IF NOT EXISTS idx_fact_plays_user_time ON fact_plays(user_id, played_at);
 CREATE INDEX IF NOT EXISTS idx_fact_plays_track     ON fact_plays(track_id);
--- Composite on the dedupe key helps anti-joins and lookups (matches UNIQUE columns)
-CREATE INDEX IF NOT EXISTS idx_fact_plays_user_track_played ON fact_plays(user_id, track_id, played_at);
+-- No separate index on (user_id, track_id, played_at): the UNIQUE constraint on
+-- those columns already maintains one. The DROP removes the duplicate from
+-- databases created before this change.
+DROP INDEX IF EXISTS idx_fact_plays_user_track_played;
 
--- dim_tracks: join by album_id; lookups by track_id occur via fact_plays join
-CREATE INDEX IF NOT EXISTS idx_dim_tracks_album ON dim_tracks(album_id);
+-- dim_tracks: deliberately no index on album_id. DuckDB runs an UPDATE of an
+-- indexed column as delete + insert, and the delete trips the foreign keys
+-- from fact_plays and bridge_track_artists ("key is still referenced"), so
+-- `ingest-track-albums` could not set album_id on a freshly built database.
+-- The DROP removes the index from databases created before this change.
+DROP INDEX IF EXISTS idx_dim_tracks_album;
 
 -- bridge_track_artists: frequent join by (track_id, role='primary'); sometimes by (artist_id, role)
 CREATE INDEX IF NOT EXISTS idx_bridge_track_role  ON bridge_track_artists(track_id, role);
@@ -144,19 +155,25 @@ CREATE INDEX IF NOT EXISTS idx_bridge_artist_role ON bridge_track_artists(artist
 CREATE INDEX IF NOT EXISTS idx_artist_genres_artist ON artist_genres(artist_id);
 CREATE INDEX IF NOT EXISTS idx_artist_genres_genre  ON artist_genres(genre_id);
 
--- dim_albums: joins by album_id from dim_tracks
-CREATE INDEX IF NOT EXISTS idx_dim_albums_album_id ON dim_albums(album_id);
+-- dim_albums: album_id is the PRIMARY KEY, which is already indexed. The DROP
+-- removes the duplicate index from databases created before this change.
+DROP INDEX IF EXISTS idx_dim_albums_album_id;
 
 -- ========================
 -- Convenience Views
 -- ========================
--- Primary artist per track (deterministic by artist_name ordering)
-CREATE VIEW IF NOT EXISTS v_primary_artist_per_track AS
+-- Views are CREATE OR REPLACE so that `init-db` brings an existing database's
+-- definitions up to date; IF NOT EXISTS would keep the old ones forever.
+--
+-- Primary artist per track. Ordered by artist_name, then artist_id: two
+-- primary artists can share a name, and without the second key the winner
+-- could change from one query to the next.
+CREATE OR REPLACE VIEW v_primary_artist_per_track AS
 WITH ranked AS (
   SELECT b.track_id,
          b.artist_id,
          a.artist_name,
-         ROW_NUMBER() OVER (PARTITION BY b.track_id ORDER BY a.artist_name) AS rn
+         ROW_NUMBER() OVER (PARTITION BY b.track_id ORDER BY a.artist_name, b.artist_id) AS rn
   FROM bridge_track_artists b
   JOIN dim_artists a ON a.artist_id = b.artist_id
   WHERE b.role = 'primary'
@@ -165,8 +182,9 @@ SELECT track_id, artist_id, artist_name
 FROM ranked
 WHERE rn = 1;
 
--- Enriched plays with track/album and primary artist
-CREATE VIEW IF NOT EXISTS v_plays_enriched AS
+-- Enriched plays with track/album and primary artist. The artist name comes
+-- from v_primary_artist_per_track, which already joined dim_artists.
+CREATE OR REPLACE VIEW v_plays_enriched AS
 SELECT
   p.user_id,
   p.played_at,
@@ -180,9 +198,8 @@ SELECT
   t.album_id,
   al.album_name,
   pa.artist_id,
-  ar.artist_name
+  pa.artist_name
 FROM fact_plays p
 LEFT JOIN dim_tracks t ON t.track_id = p.track_id
 LEFT JOIN v_primary_artist_per_track pa ON pa.track_id = p.track_id
-LEFT JOIN dim_artists ar ON ar.artist_id = pa.artist_id
 LEFT JOIN dim_albums  al ON al.album_id = t.album_id;

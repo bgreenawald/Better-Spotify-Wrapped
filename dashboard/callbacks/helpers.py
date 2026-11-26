@@ -73,6 +73,24 @@ def empty_chart(message: str) -> dict:
     }
 
 
+def chart_fn(name: str) -> dict[str, str]:
+    """Name a client-side function to use where Highcharts expects one.
+
+    Options are sent as JSON and cannot carry functions, so a tooltip
+    formatter or click handler is sent as this marker and replaced in the
+    browser by the function registered under `name` in `CHART_FUNCTIONS`
+    (`assets/highcharts_renderer.js`). No JavaScript source is sent or
+    evaluated, so names from the database cannot run as code.
+
+    Args:
+        name: A key of `CHART_FUNCTIONS` in the renderer.
+
+    Returns:
+        The marker the renderer resolves.
+    """
+    return {"__chartFn": name}
+
+
 def truncate_label(s: str, max_len: int = 28) -> str:
     """Shorten one axis label, with an ellipsis when it is cut."""
     try:

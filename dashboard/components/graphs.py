@@ -1,123 +1,87 @@
-import pandas as pd
 from dash import dcc, html
 from dash.development.base_component import Component
 
+# Dim the content rather than hide it while a spinner shows.
+LOADING_OVERLAY_STYLE = {"visibility": "visible", "backgroundColor": "rgba(0,0,0,0.15)"}
 
-def create_top_tracks_graph(_top_tracks: pd.DataFrame | None = None) -> Component:
-    """Create the container and store for 'Most Played Tracks' (Highcharts).
 
-    This replaces the previous Plotly Graph with a simple container div that
-    will be rendered clientside via Highcharts, and a Store that carries the
-    Highcharts options produced by the server callback.
+def chart_loading(options_id: str, container_id: str, min_height: int) -> Component:
+    """A chart's options store and container, inside the spinner that covers them.
+
+    `dcc.Loading` shows only while one of its *descendants* is being updated
+    by a server callback. The container is filled by a clientside callback,
+    which never counts, so the store the server writes has to sit inside the
+    loader too; outside it, the spinner never appeared.
+
+    Args:
+        options_id: Id of the `dcc.Store` holding the Highcharts options.
+        container_id: Id of the div the chart is drawn into.
+        min_height: Height in pixels to reserve before the chart exists.
+
+    Returns:
+        The loader.
     """
-    # For initial load, we no longer create a Plotly figure. The Highcharts
-    # options will be populated into the Store by a callback and rendered
-    # clientside into the container below.
+    return dcc.Loading(
+        children=[
+            dcc.Store(id=options_id),
+            html.Div(
+                id=container_id,
+                children=html.Div(id=f"{container_id}-root"),
+                style={"minHeight": f"{min_height}px"},
+            ),
+        ],
+        # Building options from data already in the browser takes a few
+        # milliseconds; do not flash a spinner for that.
+        delay_show=150,
+        overlay_style=LOADING_OVERLAY_STYLE,
+        type="default",
+    )
+
+
+def create_top_tracks_graph() -> Component:
+    """Create the card for 'Most Played Tracks' (Highcharts, drawn clientside)."""
     return html.Div(
         className="graph-card card",
         children=[
             html.H3("Most Played Tracks", className="card-title"),
-            dcc.Store(id="top-tracks-options"),
-            dcc.Loading(
-                children=html.Div(
-                    id="top-tracks-container",
-                    children=html.Div(id="top-tracks-container-root"),
-                    style={"minHeight": "440px"},
-                ),
-                delay_show=0,
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                type="default",
-            ),
+            chart_loading("top-tracks-options", "top-tracks-container", 440),
         ],
     )
 
 
-def create_top_artists_graph(_top_artists: pd.DataFrame | None = None) -> Component:
-    """Create container + store for Top Artists (Highcharts)."""
+def create_top_artists_graph() -> Component:
+    """Create the card for Top Artists (Highcharts)."""
     return html.Div(
         className="graph-card card",
         children=[
             html.H3("Top Artists", className="card-title"),
-            dcc.Store(id="top-artists-options"),
-            dcc.Loading(
-                children=html.Div(
-                    id="top-artists-container",
-                    children=html.Div(id="top-artists-container-root"),
-                    style={"minHeight": "440px"},
-                ),
-                delay_show=0,
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                type="default",
-            ),
+            chart_loading("top-artists-options", "top-artists-container", 440),
         ],
     )
 
 
-def create_top_genres_graph(_top_genres: pd.DataFrame | None = None) -> Component:
-    """Create a two-level sunburst of genres using parent hierarchy.
+def create_top_genres_graph() -> Component:
+    """Create the card for the Top Genres sunburst (Highcharts).
 
-    Notes:
-        - Inner ring: parent genres (level 0 in DDL).
-        - Outer ring: level 1 sub-genres. Sub-genres mapped to multiple
-          parents are duplicated (counted once per parent).
-
-    Args:
-        top_genres (pd.DataFrame, optional): If provided, should contain columns
-            'genre' and 'play_count' (or 'track_count'). When absent, the
-            figure is supplied by the callbacks.
-
-    Returns:
-        html.Div: Dash container with the sunburst chart.
+    Inner ring: parent genres (level 0). Outer ring: level 1 sub-genres; one
+    mapped to several parents appears under each.
     """
-    # Highcharts sunburst will be rendered clientside; provide store + container
     return html.Div(
         className="graph-card card",
         children=[
             html.H3("Top Genres", className="card-title"),
-            dcc.Store(id="top-genres-options"),
-            dcc.Loading(
-                children=html.Div(
-                    id="top-genres-container",
-                    children=html.Div(id="top-genres-container-root"),
-                    style={"minHeight": "450px"},
-                ),
-                delay_show=0,
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                type="default",
-            ),
+            chart_loading("top-genres-options", "top-genres-container", 450),
         ],
     )
 
 
-def create_top_albums_graph(_top_albums: pd.DataFrame | None = None) -> Component:
-    """Create container + store for Top Albums (Highcharts) with expandable track details."""
+def create_top_albums_graph() -> Component:
+    """Create the card for Top Albums (Highcharts) with expandable track details."""
     return html.Div(
         className="graph-card card",
         children=[
             html.H3("Top Albums", className="card-title"),
-            dcc.Store(id="top-albums-options"),
-            dcc.Loading(
-                children=html.Div(
-                    id="top-albums-container",
-                    children=html.Div(id="top-albums-container-root"),
-                    style={"minHeight": "440px"},
-                ),
-                delay_show=0,
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                type="default",
-            ),
+            chart_loading("top-albums-options", "top-albums-container", 440),
             html.Div(
                 id="album-track-details",
                 style={"marginTop": "20px", "display": "none"},

@@ -5,6 +5,10 @@
        Use this darker green wherever white text sits on a green fill.
        It measures 5.44:1. */
     --spotify-green-accessible: #127a36;
+    /* Green used as text, a border or a focus ring. On a light surface that
+       has to be the darker green (#1DB954 on white is 2.59:1); on the dark
+       theme's surfaces the brand green itself passes (about 7:1 on #1e1e1e). */
+    --accent: var(--spotify-green-accessible);
     --bg: #f5f6fa;
     --text: #222;
     --muted: #667;
@@ -13,9 +17,25 @@
 .dark-theme {
     --spotify-green: #1DB954; /* keep brand color constant */
     --spotify-green-accessible: #127a36;
+    --accent: var(--spotify-green);
     --bg: #121212;
     --text: #e0e0e0;
     --muted: #aaaaaa;
+    /* Dash 4's own components (dropdown, slider, tabs) are themed through
+       these variables, which it declares on :root. The class is on <body>
+       (assets/theme_clientside.js), so these win for the whole page. */
+    --Dash-Fill-Inverse-Strong: #2a2a2a;
+    --Dash-Fill-Interactive-Strong: var(--spotify-green);
+    --Dash-Fill-Interactive-Weak: rgba(255, 255, 255, 0.06);
+    --Dash-Fill-Primary-Hover: rgba(255, 255, 255, 0.08);
+    --Dash-Fill-Primary-Active: rgba(255, 255, 255, 0.14);
+    --Dash-Fill-Disabled: rgba(255, 255, 255, 0.12);
+    --Dash-Stroke-Strong: #666;
+    --Dash-Stroke-Weak: #444;
+    --Dash-Text-Primary: #e0e0e0;
+    --Dash-Text-Strong: #f0f0f0;
+    --Dash-Text-Weak: #aaaaaa;
+    --Dash-Text-Disabled: #8a8a8a;
 }
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -47,8 +67,6 @@ body {
     padding: 20px 0;
     margin-bottom: 0px;
     box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    top: 0;
-    z-index: 1030;
 }
 
 .dashboard-title {
@@ -69,6 +87,14 @@ body {
 
 .card:hover {
     box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+}
+
+/* A card inside a card (the Social region lists) is a section of its parent,
+   not a second raised surface. */
+.card .card {
+    box-shadow: none;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    margin-bottom: 12px;
 }
 
 .card-title { margin: 0 0 12px; font-weight: 600; }
@@ -251,13 +277,6 @@ body {
 }
 
 /* Button styles */
-.global-settings-button {
-    --bs-btn-bg: var(--spotify-green-accessible);
-    --bs-btn-border-color: var(--spotify-green-accessible);
-    --bs-btn-hover-bg: #269a4f;
-    --bs-btn-hover-border-color: #269a4f;
-}
-
 /* Subtle action buttons (Reset / Export) */
 .reset-button,
 .dash-table-container .export,
@@ -269,9 +288,9 @@ body {
     padding: 6px 12px;
     margin-top: 6px;
     border-radius: 999px;
-    border: 1px solid var(--spotify-green);
+    border: 1px solid var(--accent);
     background: transparent;
-    color: var(--spotify-green);
+    color: var(--accent);
     font-weight: 600;
     font-size: 0.9rem;
     text-decoration: none;
@@ -285,7 +304,7 @@ body {
 .dash-table-container button.export:hover {
     background: var(--spotify-green-accessible);
     color: #fff;
-    border-color: var(--spotify-green);
+    border-color: var(--spotify-green-accessible);
     box-shadow: 0 2px 6px rgba(29, 185, 84, 0.25);
 }
 
@@ -300,20 +319,11 @@ body {
 .dash-table-container .export:focus-visible,
 .dash-table-container a.export:focus-visible,
 .dash-table-container button.export:focus-visible {
-    outline: 2px solid var(--spotify-green);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
 /* Dark theme adjustments */
-.dark-theme .reset-button,
-.dark-theme .dash-table-container .export,
-.dark-theme .dash-table-container a.export,
-.dark-theme .dash-table-container button.export {
-    border-color: var(--spotify-green);
-    color: var(--spotify-green);
-    background: transparent;
-}
-
 .dark-theme .reset-button:hover,
 .dark-theme .dash-table-container .export:hover,
 .dark-theme .dash-table-container a.export:hover,
@@ -369,9 +379,6 @@ body {
     color: var(--text);
 }
 
-/* Lightweight skeleton placeholder */
-/* skeleton shimmer removed */
-
 body.dark-theme {
     background-color: var(--bg);
     color: var(--text);
@@ -420,69 +427,11 @@ body.dark-theme {
     background-color: #2a2a2a !important;
 }
 
-.dark-theme .Select-control {
-    background-color: #2a2a2a !important;
-    border-color: #444 !important;
-}
-
-.dark-theme .Select-value-label,
-.dark-theme .Select-placeholder,
-.dark-theme .Select-input input {
-    color: #e0e0e0 !important;
-}
-
-.dark-theme .Select-menu-outer {
-    background-color: #2a2a2a !important;
-    border-color: #444 !important;
-    z-index: 1051 !important;
-}
-
-.dark-theme .Select-option {
-    background-color: #2a2a2a !important;
-    color: #e0e0e0 !important;
-}
-
-.dark-theme .Select-option:hover {
-    background-color: #333 !important;
-}
-
-.dark-theme .Select-option.is-selected {
-    background-color: var(--spotify-green-accessible) !important;
-}
-
-.dark-theme .DateInput_input {
-    background-color: #2a2a2a !important;
-    color: #e0e0e0 !important;
-    border-color: #444 !important;
-}
-
-.dark-theme .DateRangePickerInput {
-    background-color: #2a2a2a !important;
-    border-color: #444 !important;
-}
-
-.dark-theme .DateRangePickerInput__arrow svg {
-    fill: #e0e0e0 !important;
-}
-
 .dark-theme input[type="number"],
 .dark-theme input[type="text"] {
     background-color: #2a2a2a !important;
     color: #e0e0e0 !important;
     border-color: #444 !important;
-}
-
-.dark-theme .rc-slider-track {
-    background-color: var(--spotify-green-accessible) !important;
-}
-
-.dark-theme .rc-slider-rail {
-    background-color: #444 !important;
-}
-
-.dark-theme .rc-slider-handle {
-    border-color: var(--spotify-green) !important;
-    background-color: var(--spotify-green-accessible) !important;
 }
 
 .dark-theme .tab {
@@ -493,8 +442,8 @@ body.dark-theme {
 
 .dark-theme .tab--selected {
     background-color: #1e1e1e !important;
-    color: var(--spotify-green) !important;
-    border-color: var(--spotify-green) !important;
+    color: var(--accent) !important;
+    border-color: var(--accent) !important;
 }
 
 /* Light theme base for Tabs */
@@ -506,8 +455,8 @@ body.dark-theme {
 
 .tab--selected {
     background-color: #ffffff !important;
-    color: var(--spotify-green) !important;
-    border-color: var(--spotify-green) !important;
+    color: var(--accent) !important;
+    border-color: var(--accent) !important;
 }
 
 /* Radio pills. Dash 3 put `labelClassName` on the <label> around the input;
@@ -538,34 +487,48 @@ body.dark-theme {
     color: var(--text);
     background: #2a2a2a;
 }
-.radio-group .radio-pill-label:hover { border-color: var(--spotify-green); }
+.radio-group .radio-pill-label:hover { border-color: var(--accent); }
 .radio-group .radio-pill-label:has(input.radio-pill:checked),
 .radio-group label.selected .radio-pill-label,
 .dark-theme .radio-group label.selected .radio-pill-label {
-    border-color: var(--spotify-green);
+    border-color: var(--spotify-green-accessible);
     color: #fff;
     background: var(--spotify-green-accessible);
 }
 .radio-group .radio-pill-label:has(input.radio-pill:focus-visible),
 .radio-group label:has(input.radio-pill:focus-visible) .radio-pill-label {
-    outline: 2px solid var(--spotify-green);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
-}
-
-/* Dropdown menu layering and size */
-.Select-menu-outer {
-    max-height: 260px !important;
-    overflow-y: auto !important;
-    z-index: 1051 !important;
 }
 
 /* Focus visibility */
-.global-settings-button:focus-visible,
 .tab:focus-visible,
 .card:focus-within,
-.Select-control:focus-visible {
-    outline: 2px solid var(--spotify-green);
+.header-settings-button:focus-visible {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+.header-settings-button:focus-visible { outline-color: #fff; }
+
+/* Spinner shown while a tab's data store is being computed (layouts.py
+   `_data_loading`). Fixed mid-viewport: the content it covers is usually
+   taller than the window, so a centred spinner would sit off screen. */
+.tab-loader {
+    position: fixed;
+    top: 45vh;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    border: 4px solid rgba(128, 128, 128, 0.3);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: tab-loader-spin 0.8s linear infinite;
+    z-index: 1000;
+}
+@keyframes tab-loader-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .tab-loader { animation-duration: 2.4s; }
 }
 
 /* Smooth collapse */

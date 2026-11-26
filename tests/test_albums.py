@@ -13,10 +13,13 @@ from src.metrics.albums import (
     cluster_album_variants,
     compute_album_score,
     is_album_sized,
+    merge_edition_tracklists,
     middle_half,
     normalize_album_name,
+    normalize_isrc,
+    normalize_track_title,
 )
-from src.metrics.metrics import get_top_albums
+from src.metrics.metrics import ALBUM_COLUMNS, get_top_albums
 
 DDL_PATH = Path(__file__).resolve().parents[1] / "DDL.sql"
 
@@ -71,6 +74,35 @@ def test_subset_names_do_not_cluster() -> None:
     """
     for a, b in (("Love", "Love Songs"), ("Live", "Live in Paris"), ("Fine Line", "Fine")):
         assert cluster_album_variants([a, b], ["X", "X"]) == [[0], [1]], f"{a} merged with {b}"
+
+
+def test_numbered_releases_do_not_cluster() -> None:
+    """A differing number is a different album, however close the spelling.
+
+    Every pair here scores 90 or more on `fuzz.ratio` and used to merge, so
+    one row summed the plays of two albums under the shorter title.
+    """
+    pairs = (
+        ("Led Zeppelin II", "Led Zeppelin III"),
+        ("Use Your Illusion I", "Use Your Illusion II"),
+        ("Greatest Hits Vol. 1", "Greatest Hits Vol. 2"),
+        ("Now That's What I Call Music Vol. 2", "Now That's What I Call Music Vol. 20"),
+        ("Bobby Tarantino", "Bobby Tarantino II"),
+        ("Seven Days Walking (Day 1)", "Seven Days Walking (Day 5)"),
+        ("The Long Road Home, Part One", "The Long Road Home, Part Two"),
+    )
+    for a, b in pairs:
+        assert cluster_album_variants([a, b], ["X", "X"]) == [[0], [1]], f"{a} merged with {b}"
+
+
+def test_same_number_still_clusters_across_spellings() -> None:
+    """The number guard must not stop a genuine near-duplicate from merging."""
+    names = [
+        "Greatest Hits Volume 2",
+        "Greatest Hits, Volume 2 (Remastered)",
+        "Greatst Hits Volume 2",
+    ]
+    assert cluster_album_variants(names, ["X"] * 3) == [[0, 1, 2]]
 
 
 def test_clustering_is_order_independent() -> None:
@@ -309,3 +341,105 @@ def test_empty_plays_returns_the_expected_columns(con) -> None:
     out = get_top_albums(pd.DataFrame({"track_id": [], "spotify_track_uri": []}), con=con)
     for col in ("album_name", "artist", "album_score", "mqpc", "track_details"):
         assert col in out.columns
+
+
+# --------------------------------------------------------------------------
+# Edition-suffixed track titles, roman numerals, missing artists
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Style (Taylor's Version)", "style"),
+        ("Come Together - Remastered 2009", "come together"),
+        ("Intro (Bonus Track)", "intro"),
+        ("Heroes - 2017 Remaster", "heroes"),
+        # A different recording keeps its marker.
+        ("Style (Acoustic Version)", "style acoustic version"),
+        ("Style - Live", "style live"),
+    ],
+)
+def test_normalize_track_title(raw, expected) -> None:
+    assert normalize_track_title(raw) == expected
+
+
+def test_editions_merge_tracks_despite_title_suffixes() -> None:
+    """ "Style" and "Style (Taylor's Version)" are one song on the merged album."""
+    plain = [("Style", 5, set()), ("Clean", 4, set())]
+    rerecorded = [("Style (Taylor's Version)", 2, set()), ("Clean (Taylor's Version)", 0, set())]
+    assert merge_edition_tracklists([plain, rerecorded]) == [("Style", 7), ("Clean", 4)]
+
+
+def test_editions_merge_tracks_by_isrc_before_title() -> None:
+    """A shared ISRC matches whatever the titles say, in any spelling."""
+    a = [("Song", 3, {normalize_isrc("us-abc-12-00001")})]
+    b = [("Song - Single Mix", 2, {normalize_isrc("USABC1200001")})]
+    assert merge_edition_tracklists([a, b]) == [("Song", 5)]
+
+
+def test_same_edition_tracks_never_collapse() -> None:
+    """Two tracks of one edition stay two, even when their titles normalize alike."""
+    a = [("Intro", 1, set()), ("Intro (Bonus Track)", 2, set())]
+    b = [("Intro", 4, set())]
+    assert merge_edition_tracklists([a, b]) == [("Intro", 5), ("Intro (Bonus Track)", 2)]
+
+
+def test_rerecorded_edition_does_not_crush_the_album_score(con) -> None:
+    """Suffixed titles used to add an unplayed twin of every song to the album."""
+    con.execute(
+        "INSERT INTO dim_albums (album_id, album_name, release_year) "
+        "VALUES ('tv', 'Real Album (Taylor''s Version)', 2023)"
+    )
+    for i in range(5):
+        con.execute(
+            "INSERT INTO dim_tracks (track_id, track_name, album_id) VALUES (?, ?, 'tv')",
+            [f"v{i}", f"song{i} (Taylor's Version)"],
+        )
+        con.execute("INSERT INTO bridge_track_artists VALUES (?, 'ar1', 'primary')", [f"v{i}"])
+    con.execute(
+        "INSERT INTO dim_tracks (track_id, track_name, album_id) "
+        "VALUES ('v5', 'shared - Remastered 2009', 'tv')"
+    )
+    con.execute("INSERT INTO bridge_track_artists VALUES ('v5', 'ar1', 'primary')")
+
+    # Both editions are in scope: five plays of each song on the original and
+    # five on the re-recording.
+    plays = _plays({f"a{i}": 5 for i in range(6)} | {f"v{i}": 5 for i in range(6)})
+    out = get_top_albums(plays, con=con)
+    assert "Real Album (Taylor's Version)" not in set(out["album_name"])
+    merged = out[out["album_name"] == "Real Album"].iloc[0]
+
+    assert merged["total_tracks"] == 6  # six songs, not twelve
+    assert merged["tracks_played"] == 6
+    assert merged["album_score"] == pytest.approx(compute_album_score([10] * 6).album_score)
+    assert {d["track_name"]: d["play_count"] for d in merged["track_details"]}["shared"] == 10
+
+
+def test_only_short_releases_returns_the_full_schema(con) -> None:
+    """Nothing album-sized is an empty frame with columns, not a 0-column one."""
+    con.execute("INSERT INTO dim_albums (album_id, album_name) VALUES ('ep', 'An EP')")
+    con.execute("INSERT INTO dim_tracks (track_id, track_name, album_id) VALUES ('e1', 'x', 'ep')")
+    out = get_top_albums(_plays({"e1": 3}), con=con)
+    assert out.empty
+    assert list(out.columns) == ALBUM_COLUMNS
+
+
+def test_ordinary_words_are_not_roman_numerals() -> None:
+    """ "mix", "cd" and the letters of "m.A.A.d" are not release numbers."""
+    names = ["good kid, m.A.A.d city", "good kid, m.A.A.d city (Deluxe)"]
+    assert cluster_album_variants(names, ["K", "K"]) == [[0, 1]]
+    assert cluster_album_variants(["Summer Mix", "Summer Mixx"], ["K", "K"]) == [[0, 1]]
+
+
+def test_missing_artists_are_not_one_artist() -> None:
+    """Two albums with no known artist do not merge on the name alone."""
+    for missing in (None, "", "  ", float("nan")):
+        clusters = cluster_album_variants(["Greatest Hits", "Greatest Hits"], [missing, missing])
+        assert clusters == [[0], [1]]
+
+
+def test_artist_comparison_ignores_case_and_blanks() -> None:
+    assert cluster_album_variants(
+        ["Abbey Road", "Abbey Road"], ["The Beatles", " the beatles "]
+    ) == [[0, 1]]

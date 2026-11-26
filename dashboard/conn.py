@@ -42,20 +42,47 @@ def get_db_path() -> str:
     return expanded_path
 
 
+class DatabaseUnavailableError(RuntimeError):
+    """The database exists but cannot be opened right now.
+
+    Raised in place of `duckdb.IOException`, whose message is a lock-file
+    diagnostic. The usual cause is another process holding the write lock
+    (an `slopify ingest-*` run); the message says so and says what to do.
+    """
+
+
 def get_db_connection() -> duckdb.DuckDBPyConnection:
     """Establish a connection to the DuckDB database.
 
+    A file database is opened read-only: the dashboard never writes, and
+    read-only connections can share the file with each other. An in-memory
+    database cannot be opened read-only (DuckDB rejects it), so `:memory:`
+    is opened normally.
+
     Returns:
         duckdb.DuckDBPyConnection: Connection object to the DuckDB database.
+
+    Raises:
+        OSError: The database file does not exist.
+        DatabaseUnavailableError: The file is locked or otherwise unreadable.
     """
     db_path = get_db_path()
     try:
-        conn = duckdb.connect(database=db_path, read_only=True)
-        logger.info("Connected to DuckDB database at %s", db_path)
-        return conn
+        conn = duckdb.connect(database=db_path, read_only=db_path != ":memory:")
+    except duckdb.IOException as e:
+        logger.error("Could not open DuckDB database at %s: %s", db_path, e)
+        raise DatabaseUnavailableError(
+            f"The database at '{db_path}' cannot be opened right now. It is most likely "
+            "being written by another process (for example a `slopify ingest-*` or "
+            "`slopify pipeline` run). Wait for that to finish, then try again."
+        ) from e
     except Exception as e:
         logger.error("Failed to connect to DuckDB database: %s", e)
         raise
+    # DEBUG, not INFO: every callback opens a connection, so at INFO this line
+    # was most of the log.
+    logger.debug("Connected to DuckDB database at %s", db_path)
+    return conn
 
 
 @contextmanager

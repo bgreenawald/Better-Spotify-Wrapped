@@ -2,22 +2,35 @@
 
 One chart is mounted at a time, chosen by `tab-2-chart-selector`, which is why
 each graph callback re-checks the selection before doing any work.
+
+The frames behind a chart stay on the server. `update_tab_2_data` computes
+them into `TRENDS_DATA_CACHE` and writes only a small descriptor to the
+`tab-2-data` store (see `update_tab_2_data` for its shape). Chart callbacks
+resolve that descriptor with `frames_from_store`, which recomputes from the
+filters it carries when the cache entry is gone: the cache is bounded and
+per-process, so a miss is normal, not an error. Serializing the frames into
+the store instead cost up to ~19 MB of JSON, re-uploaded by the browser on
+every slider tweak.
+
+Charts carry no colours: the clientside renderer merges the active theme over
+the options, so no server callback here depends on the theme.
 """
 
 from __future__ import annotations
 
 import logging
-from io import StringIO
+from collections.abc import Callable
+from typing import Any
 
 import dash
 import pandas as pd
-from dash import Dash, Input, Output, dash_table, dcc, html
+from dash import Dash, Input, Output, State, dash_table, dcc, html
 from dash.exceptions import PreventUpdate
 
 from dashboard.callbacks.cache import (
-    GENRE_TRENDS_CACHE,
-    OVERALL_GENRES_CACHE,
+    TRENDS_DATA_CACHE,
     make_filter_cache_key,
+    normalize_date,
 )
 from dashboard.callbacks.helpers import (
     empty_chart,
@@ -48,7 +61,188 @@ from src.preprocessing import get_filtered_plays
 logger = logging.getLogger(__name__)
 
 
-def _series_by_month(plot_df: pd.DataFrame, key: str, y_col: str) -> tuple[list[str], list[dict]]:
+# The summary tables send at most this many rows to the browser. A full
+# history has tens of thousands of distinct tracks; the table is sorted by
+# plays, so the cut drops only the long tail.
+TABLE_ROW_LIMIT = 500
+
+# Lines drawn when the slider has no value yet.
+DEFAULT_TOP_N = 5
+
+_EXCLUSION_KEYS = ("excluded_tracks", "excluded_genres", "excluded_artists", "excluded_albums")
+
+
+def trend_filters(
+    user_id: object,
+    date_range: object,
+    exclude_december: object,
+    remove_incognito: object,
+    excluded_tracks: object,
+    excluded_genres: object,
+    excluded_artists: object,
+    excluded_albums: object,
+) -> dict[str, Any] | None:
+    """The Trends filters as one small, JSON-safe, normalized dict.
+
+    This is what `tab-2-data` carries so a chart callback can recompute its
+    frames after a cache miss. Dates are normalized so the same range gives
+    the same cache key whichever control produced it.
+
+    Returns:
+        The filters, or None without a user or a complete date range.
+    """
+    if not user_id or not isinstance(date_range, list | tuple) or len(date_range) != 2:
+        return None
+    start, end = (normalize_date(d) for d in date_range)
+    if not start or not end:
+        return None
+
+    def names(values: object) -> list[str]:
+        if not values:
+            return []
+        if isinstance(values, str):
+            return [values]
+        return sorted({str(v) for v in values})  # type: ignore[union-attr]
+
+    return {
+        "user_id": str(user_id),
+        "start_date": start,
+        "end_date": end,
+        "exclude_december": bool(exclude_december),
+        "remove_incognito": bool(remove_incognito),
+        "excluded_tracks": names(excluded_tracks),
+        "excluded_genres": names(excluded_genres),
+        "excluded_artists": names(excluded_artists),
+        "excluded_albums": names(excluded_albums),
+    }
+
+
+def filters_key(filters: dict[str, Any]) -> str:
+    """Cache key for a `trend_filters` dict (includes the database signature)."""
+    return make_filter_cache_key(
+        filters["user_id"],
+        filters["start_date"],
+        filters["end_date"],
+        filters["exclude_december"],
+        filters["remove_incognito"],
+        filters["excluded_tracks"],
+        filters["excluded_genres"],
+        filters["excluded_artists"],
+        filters["excluded_albums"],
+    )
+
+
+def compute_trend_frames(filters: dict[str, Any], selection: str) -> dict[str, Any]:
+    """Query DuckDB for everything one Trends chart needs.
+
+    Args:
+        filters: A `trend_filters` dict.
+        selection: A `tab-2-chart-selector` value.
+
+    Returns:
+        `play_count` (filtered plays, for the status line) plus that chart's
+        frames: `monthly_stats`; or `artist_trends` and `overall_artists`; or
+        `track_trends` and `overall_tracks`; or `genre_trends`,
+        `overall_genres` and `level0` (the parent genres' names).
+    """
+    # One `with`, so the connection is released even if a metric raises.
+    with db_cursor() as con:
+        filtered = get_filtered_plays(
+            con,
+            user_id=filters["user_id"],
+            start_date=filters["start_date"],
+            end_date=filters["end_date"],
+            exclude_december=filters["exclude_december"],
+            remove_incognito=filters["remove_incognito"],
+            excluded_tracks=filters["excluded_tracks"],
+            excluded_artists=filters["excluded_artists"],
+            excluded_albums=filters["excluded_albums"],
+            excluded_genres=filters["excluded_genres"],
+        )
+        frames: dict[str, Any] = {"play_count": len(filtered)}
+        if selection == "listening":
+            frames["monthly_stats"] = get_listening_time_by_month(filtered, con=con)
+        elif selection == "artists":
+            frames["artist_trends"] = get_artist_trends(filtered, con=con)
+            frames["overall_artists"] = get_most_played_artists(filtered, con=con)
+        elif selection == "tracks":
+            frames["track_trends"] = get_track_trends(filtered, con=con)
+            frames["overall_tracks"] = get_most_played_tracks(filtered, con=con)
+        elif selection == "genres":
+            frames["genre_trends"] = get_genre_trends(filtered, con=con)
+            frames["overall_genres"] = get_top_artist_genres(filtered, con=con)
+            # Fetched here, once per filter set, so that toggling "exclude
+            # parent genres" does not open a connection per interaction.
+            try:
+                level0 = con.execute(
+                    "SELECT name FROM dim_genres WHERE level = 0 AND COALESCE(active, TRUE)"
+                ).fetchall()
+                frames["level0"] = sorted(str(row[0]) for row in level0 if row[0] is not None)
+            except Exception:
+                # Parent-genre hiding is cosmetic; keep the chart rather than
+                # failing it, but say so instead of swallowing silently.
+                logger.warning("Could not load level-0 genres", exc_info=True)
+                frames["level0"] = []
+        return frames
+
+
+def load_trend_frames(filters: dict[str, Any], selection: str) -> dict[str, Any]:
+    """One chart's frames, from the cache when present, else recomputed.
+
+    The returned frames are private copies; callers may modify them.
+    """
+    cache_key = f"{filters_key(filters)}:{selection}"
+    frames = TRENDS_DATA_CACHE.get(cache_key)
+    if frames is None:
+        frames = compute_trend_frames(filters, selection)
+        TRENDS_DATA_CACHE.set(cache_key, frames)
+    return frames
+
+
+def frames_from_store(data: object, selection: str) -> dict[str, Any] | None:
+    """Resolve the `tab-2-data` descriptor to the frames for `selection`.
+
+    Args:
+        data: The store's value (see `update_tab_2_data`).
+        selection: The chart asking; a descriptor built for another chart is
+            not this chart's data.
+
+    Returns:
+        The frames, or None when the store holds nothing usable for this chart.
+    """
+    if not isinstance(data, dict) or data.get("selection") != selection:
+        return None
+    raw = data.get("filters")
+    if not isinstance(raw, dict):
+        return None
+    # Rebuilt rather than trusted: the store comes back from the browser.
+    filters = trend_filters(
+        raw.get("user_id"),
+        [raw.get("start_date"), raw.get("end_date")],
+        raw.get("exclude_december"),
+        raw.get("remove_incognito"),
+        *(raw.get(key) for key in _EXCLUSION_KEYS),
+    )
+    if filters is None:
+        return None
+    return load_trend_frames(filters, selection)
+
+
+def _store_message(data: object, default: str) -> str:
+    """The reason the store gives for having no data, else `default`."""
+    if isinstance(data, dict) and isinstance(data.get("message"), str):
+        return data["message"]
+    return default
+
+
+def _series_by_month(
+    plot_df: pd.DataFrame,
+    key: str,
+    y_col: str,
+    *,
+    months: pd.Series | None = None,
+    order: list | None = None,
+) -> tuple[list[str], list[dict]]:
     """One Highcharts series per entity, aligned to a gap-free month axis.
 
     Args:
@@ -56,17 +250,69 @@ def _series_by_month(plot_df: pd.DataFrame, key: str, y_col: str) -> tuple[list[
             the entity, and the `y_col` value to plot.
         key: Column that identifies each line (genre, artist, track).
         y_col: Column holding the plotted value.
+        months: Months the axis should span; defaults to those in `plot_df`.
+            Pass the whole range's months so the axis does not shrink to the
+            months in which the selected entities happened to be played.
+        order: Entities in legend order; defaults to sorted.
 
     Returns:
         The month categories and the series; a month with no row plots as 0.
     """
-    cats = month_categories(plot_df["month"])
+    cats = month_categories(plot_df["month"] if months is None else months)
+    # Summed per (entity, month): two entities sharing a display name would
+    # otherwise give two rows for one month and one of them would be dropped.
+    totals = (
+        plot_df.assign(month=plot_df["month"].astype(str))
+        .groupby([key, "month"], sort=True)[y_col]
+        .sum()
+    )
+    present = list(totals.index.get_level_values(0).unique())
+    names = [n for n in order if n in set(present)] if order is not None else present
     series = []
-    for name, sub in plot_df.groupby(key):
-        by_month = sub.set_index(sub["month"].astype(str))[y_col]
+    for name in names:
+        by_month = totals.xs(name, level=0)
         data = [float(by_month.get(m, 0) or 0) for m in cats]
         series.append({"name": str(name), "data": data})
     return cats, series
+
+
+def top_entities(overall: pd.DataFrame, key: str, y_col: str, top_n: int | None) -> list:
+    """The `top_n` entities by `y_col`, for when nothing is selected.
+
+    Summed per display name, not averaged: the overall frames are keyed by
+    identity (ISRC, artist id), so one "Title - Artist" can span several rows,
+    and a mean ranked such a track below every one of its own releases.
+    """
+    if overall.empty or key not in overall.columns or y_col not in overall.columns:
+        return []
+    totals = pd.to_numeric(overall[y_col], errors="coerce").fillna(0).groupby(overall[key]).sum()
+    n = int(top_n) if top_n else DEFAULT_TOP_N
+    return totals.sort_values(ascending=False, kind="stable").head(n).index.tolist()
+
+
+def without_level0(
+    trends: pd.DataFrame, overall: pd.DataFrame, level0: set[str]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Drop the parent (level-0) genres and re-base the shares on what is left.
+
+    Without the re-basing the remaining percentages kept the parents in their
+    denominator and no longer summed to 100.
+    """
+    if not level0:
+        return trends, overall
+    trends = trends[~trends["genre"].isin(level0)].copy()
+    overall = overall[~overall["genre"].isin(level0)].copy()
+    if not overall.empty:
+        total = overall["play_count"].sum()
+        overall["percentage"] = (overall["play_count"] / total * 100).round(2) if total else 0.0
+    if not trends.empty:
+        month_total = trends.groupby("month")["play_count"].transform("sum")
+        if "month_plays" in trends.columns:
+            trends["month_plays"] = month_total
+        trends["percentage"] = (
+            (trends["play_count"] / month_total.where(month_total != 0) * 100).round(2).fillna(0.0)
+        )
+    return trends, overall
 
 
 # Header tooltips for the summary tables' less obvious columns.
@@ -121,6 +367,46 @@ def _summary_table(
             "height": "auto",
         },
     )
+
+
+def capped_table(
+    overall: pd.DataFrame,
+    columns: list[dict],
+    help_ids: dict[str, str] | None = None,
+    *,
+    formatters: dict[str, Callable[[Any], str]] | None = None,
+    limit: int = TABLE_ROW_LIMIT,
+) -> list:
+    """The summary table for `overall`, holding at most `limit` rows.
+
+    Rows are taken in play-count order, and only the listed columns are sent,
+    so frames may carry extra columns. A note says so when rows were cut.
+    `formatters` maps a column id to a function rendering its cells as text.
+
+    Returns:
+        Children for the table container: an optional note, then the table.
+    """
+    ids = [c["id"] for c in columns]
+    frame = overall.reindex(columns=ids)
+    if "play_count" in frame.columns:
+        frame = frame.sort_values("play_count", ascending=False, kind="stable")
+    total = len(frame)
+    frame = frame.head(limit).copy()
+    # Formatted after the cut, so only the rows that are sent pay for it.
+    for column, fmt in (formatters or {}).items():
+        if column in frame.columns:
+            frame[column] = frame[column].map(fmt)
+    # None, not NaN, so missing values serialize as JSON null.
+    records = frame.astype(object).where(frame.notna(), None).to_dict("records")
+    table = _summary_table(records, columns, help_ids)
+    if total <= limit:
+        return [table]
+    note = html.P(
+        f"Showing the top {limit:,} of {total:,} rows by plays. "
+        "Sorting, filtering and CSV export apply to these rows.",
+        className="table-note",
+    )
+    return [note, table]
 
 
 def _multi_line_options(cats: list[str], series: list[dict], y_title: str) -> dict:
@@ -225,7 +511,12 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             Input("excluded-artists-filter-dropdown", "value"),
             Input("excluded-albums-filter-dropdown", "value"),
             Input("tab-2-chart-selector", "value"),
+            # An Input, not a State: the callback does nothing while another
+            # tab is showing, so arriving on this tab is what has to load the
+            # data for whatever the filters now are.
+            Input("main-tabs", "value"),
         ],
+        State("tab-2-data", "data"),
     )
     def update_tab_2_data(
         user_id,
@@ -237,118 +528,86 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         excluded_artists,
         excluded_albums,
         selection,
+        tab,
+        current=None,
     ):
-        """Serialize filtered data for Tab 2 (trends and tables).
+        """Compute the selected chart's frames and describe them in the store.
 
-        Returns JSON-serialized DataFrames for callbacks in Tab 2.
+        The frames go to `TRENDS_DATA_CACHE`; the store gets only
+
+            {"key": <filter + database hash>, "selection": <chart>,
+             "user": <user id>, "play_count": <filtered plays>,
+             "filters": <trend_filters dict>}
+
+        or `{"selection": ..., "message": ...}` when there is nothing to
+        compute. `filters` is what lets a chart callback recompute after a
+        cache miss.
         """
-        if not user_id:
-            # Without a user context, trends are undefined in DB-backed path
+        if tab != "trends" or selection not in _SECTIONS:
+            # Not showing: run no queries. Switching to the tab re-fires this.
             raise PreventUpdate
-        # One `with`, so the connection is released even if a metric raises.
-        # The hand-rolled version closed it on two paths and leaked on any
-        # other, and could reach a close with `con` unbound.
-        with db_cursor() as con:
-            if not date_range or len(date_range) != 2:
-                raise PreventUpdate
-            start_date, end_date = date_range
-            filtered = get_filtered_plays(
-                con,
-                user_id=user_id,
-                start_date=start_date,
-                end_date=end_date,
-                exclude_december=exclude_december,
-                remove_incognito=remove_incognito,
-                excluded_tracks=excluded_tracks,
-                excluded_artists=excluded_artists,
-                excluded_albums=excluded_albums,
-                excluded_genres=excluded_genres,
-            )
-            # The play count feeds the status line (callbacks/shell.py).
-            data_out: dict[str, str | int] = {"play_count": len(filtered)}
-            # Compute-on-demand by selected chart to reduce work
-            if selection == "listening":
-                monthly_stats = get_listening_time_by_month(filtered, con=con)
-                data_out["monthly_stats"] = monthly_stats.to_json(date_format="iso", orient="split")
-            elif selection == "artists":
-                artist_trends = get_artist_trends(filtered, con=con)
-                overall_artists = get_most_played_artists(filtered, con=con)
-                data_out["artist_trends"] = artist_trends.to_json(date_format="iso", orient="split")
-                data_out["overall_artists"] = overall_artists.to_json(
-                    date_format="iso", orient="split"
-                )
-            elif selection == "tracks":
-                track_trends = get_track_trends(filtered, con=con)
-                overall_tracks = get_most_played_tracks(filtered, con=con)
-                data_out["track_trends"] = track_trends.to_json(date_format="iso", orient="split")
-                data_out["overall_tracks"] = overall_tracks.to_json(
-                    date_format="iso", orient="split"
-                )
-            elif selection == "genres":
-                # Cache heavy DuckDB-backed computations keyed by filter signature
-                key = make_filter_cache_key(
-                    user_id,
-                    start_date,
-                    end_date,
-                    exclude_december,
-                    remove_incognito,
-                    excluded_tracks,
-                    excluded_genres,
-                    excluded_artists,
-                    excluded_albums,
-                )
-                genre_trends_df = GENRE_TRENDS_CACHE.get(key)
-                if genre_trends_df is None:
-                    # Use existing connection to avoid setup overhead
-                    genre_trends_df = get_genre_trends(filtered, con=con)
-                    GENRE_TRENDS_CACHE.set(key, genre_trends_df)
-                overall_genres_df = OVERALL_GENRES_CACHE.get(key)
-                if overall_genres_df is None:
-                    overall_genres_df = get_top_artist_genres(filtered, con=con)
-                    OVERALL_GENRES_CACHE.set(key, overall_genres_df)
-                data_out["genre_trends"] = genre_trends_df.to_json(
-                    date_format="iso", orient="split"
-                )
-                data_out["overall_genres"] = overall_genres_df.to_json(
-                    date_format="iso", orient="split"
-                )
-
-            return data_out
+        if not user_id:
+            # Say so, rather than leaving the previous user's charts up.
+            return {"selection": selection, "message": "Select a user to see trends"}
+        filters = trend_filters(
+            user_id,
+            date_range,
+            exclude_december,
+            remove_incognito,
+            excluded_tracks,
+            excluded_genres,
+            excluded_artists,
+            excluded_albums,
+        )
+        if filters is None:
+            # A half-picked date range ([start, None]): wait for the end date.
+            raise PreventUpdate
+        key = filters_key(filters)
+        if (
+            isinstance(current, dict)
+            and current.get("key") == key
+            and current.get("selection") == selection
+        ):
+            # Same filters, chart and database as what is on screen (e.g. the
+            # user left the tab and came back): nothing to redo.
+            raise PreventUpdate
+        frames = load_trend_frames(filters, selection)
+        return {
+            "key": key,
+            "selection": selection,
+            "user": filters["user_id"],
+            "play_count": int(frames.get("play_count", 0)),
+            "filters": filters,
+        }
 
     @app.callback(
         Output("genre-options-store", "data"),
         [
             Input("tab-2-data", "data"),
             Input("tab-2-chart-selector", "value"),
+            Input("genre-hide-level0-store", "data"),
         ],
         prevent_initial_call=True,
     )
-    def populate_genre_options(data, selection):
-        """Populate genre dropdown options from precomputed Tab 2 data.
+    def populate_genre_options(data, selection, hide_level0_store=None):
+        """Genre dropdown options: the genres present under the current filters.
 
-        Avoids expensive DB work during layout creation by deriving the
-        distinct genre list from the already computed `overall_genres`.
-        Falls back to dim_genres if overall is not available yet.
+        With parent genres hidden they are left out, so a genre the chart
+        would drop cannot be picked.
         """
         if selection != "genres":
             raise PreventUpdate
-        # Prefer precomputed overall_genres to reflect filters
-        if data and "overall_genres" in data:
-            overall = pd.read_json(StringIO(data["overall_genres"]), orient="split")
-            if overall.empty or "genre" not in overall.columns:
-                return dash.no_update
-            genres = sorted(overall["genre"].dropna().unique())
-            opts = [{"label": g.title(), "value": g} for g in genres]
-            return opts
-        # Fallback: load distinct genres from dim_genres (fast query)
-        try:
-            with db_cursor() as con:
-                genres_df = con.execute("SELECT name, level FROM dim_genres ORDER BY name").df()
-            genres = genres_df["name"].dropna().astype(str).tolist()
-            return [{"label": g.title(), "value": g} for g in genres]
-        except Exception:
-            logger.warning("Could not load genre options from dim_genres", exc_info=True)
+        frames = frames_from_store(data, "genres")
+        if frames is None:
             return dash.no_update
+        overall = frames["overall_genres"]
+        if overall.empty or "genre" not in overall.columns:
+            return []
+        genres = sorted(overall["genre"].dropna().astype(str).unique())
+        if hide_level0_store:
+            level0 = set(frames.get("level0") or [])
+            genres = [g for g in genres if g not in level0]
+        return [{"label": g.title(), "value": g} for g in genres]
 
     # Mirror the genre hide-level0 radio into a store that always exists
     @app.callback(
@@ -361,16 +620,31 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
     @app.callback(
         Output("genre-filter-dropdown", "options"),
+        Output("genre-filter-dropdown", "value"),
         [
             Input("genre-options-store", "data"),
             Input("tab-2-chart-selector", "value"),
         ],
+        State("genre-filter-dropdown", "value"),
+        State("genre-hide-level0-store", "data"),
         prevent_initial_call=True,
     )
-    def set_genre_dropdown_options(options_data, selection):
-        if selection != "genres" or not options_data:
+    def set_genre_dropdown_options(options_data, selection, selected=None, hide_level0=None):
+        """Offer the stored options; with parents hidden, deselect what is not offered.
+
+        The selection is pruned only while parent genres are hidden. Otherwise
+        a persisted pick that the current filters happen not to contain is
+        kept, so it comes back when the filters change again.
+        """
+        if selection != "genres" or options_data is None:
             raise PreventUpdate
-        return options_data
+        value = dash.no_update
+        if hide_level0 and selected:
+            offered = {o["value"] for o in options_data}
+            kept = [g for g in selected if g in offered]
+            if len(kept) != len(selected):
+                value = kept
+        return options_data, value
 
     @app.callback(
         Output("trends-options", "data"),
@@ -382,26 +656,34 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         prevent_initial_call=False,
     )
     def update_trend_dashboard(selected_metric, data, selection):
-        """Render monthly line chart for the selected metric.
-
-        Uses a default (light) theme; a separate restyle-only callback
-        applies the active theme without triggering recomputation.
-        """
+        """Monthly line chart for the selected listening metric."""
         # Only run when the Listening chart is mounted
         if selection != "listening":
             raise PreventUpdate
-        if not data or "monthly_stats" not in data:
-            raise PreventUpdate
-        monthly = pd.read_json(StringIO(data["monthly_stats"]), orient="split")
+        frames = frames_from_store(data, "listening")
+        if frames is None:
+            # An explicit empty state: PreventUpdate left the last chart up.
+            return empty_chart(_store_message(data, "No listening data for this selection"))
+        monthly = frames["monthly_stats"]
         labels = {
             "total_hours": "Total Listening Hours",
             "unique_tracks": "Unique Tracks",
             "unique_artists": "Unique Artists",
             "avg_hours_per_day": "Avg Hours per Day (observed days in month)",
         }
+        if selected_metric not in labels:
+            selected_metric = "total_hours"
+        if monthly.empty or selected_metric not in monthly.columns:
+            return empty_chart("No listening data for this selection")
         title = f"Monthly {labels[selected_metric]}"
-        cats = monthly["month"].astype(str).tolist()
-        series_data = [float(x) if pd.notna(x) else 0.0 for x in monthly[selected_metric].tolist()]
+        # Every month in the span, so a month with no plays shows as zero
+        # instead of the line running straight across the gap.
+        cats = month_categories(monthly["month"])
+        by_month = monthly.groupby(monthly["month"].astype(str))[selected_metric].sum()
+        series_data = [
+            float(by_month[m]) if m in by_month.index and pd.notna(by_month[m]) else 0.0
+            for m in cats
+        ]
         return {
             "chart": {
                 "type": "line",
@@ -435,38 +717,23 @@ def register(app: Dash, df: pd.DataFrame) -> None:
     def update_genre_trends_graph(
         selected_genres, top_n, display_type, data, selection, hide_level0_store
     ):
-        """Update genre trends line chart and summary table.
-
-        Uses a default (light) theme; a restyle-only callback updates
-        layout colors/templates on theme changes.
-        """
+        """Genre trends line chart and summary table."""
         # Only run when the Genres chart is mounted
         if selection != "genres":
             raise PreventUpdate
-        if not data or "genre_trends" not in data or "overall_genres" not in data:
-            raise PreventUpdate
-        hide_level0 = bool(hide_level0_store)
-        trends = pd.read_json(StringIO(data["genre_trends"]), orient="split")
-        overall = pd.read_json(StringIO(data["overall_genres"]), orient="split")
+        frames = frames_from_store(data, "genres")
+        if frames is None:
+            return empty_chart(_store_message(data, "No genre data for this selection")), []
+        trends = frames["genre_trends"]
+        overall = frames["overall_genres"]
 
-        # Optionally remove level-0 (parent) genres from both datasets
-        if hide_level0:
-            try:
-                with db_cursor() as con:
-                    lvl0 = con.execute(
-                        "SELECT name FROM dim_genres WHERE level = 0 AND COALESCE(active, TRUE)"
-                    ).df()
-                if not lvl0.empty:
-                    lvl0_set = set(lvl0["name"].astype(str).tolist())
-                    trends = trends[~trends["genre"].isin(lvl0_set)]
-                    overall = overall[~overall["genre"].isin(lvl0_set)]
-                    # If the user had selected any level-0 genres, drop them
-                    if selected_genres:
-                        selected_genres = [g for g in selected_genres if g not in lvl0_set]
-            except Exception:
-                # Parent-genre hiding is cosmetic; keep the chart rather than
-                # failing it, but say so instead of swallowing silently.
-                logger.warning("Could not hide level-0 genres", exc_info=True)
+        # Optionally remove level-0 (parent) genres from both datasets. Their
+        # names come with the frames, so this needs no database connection.
+        if hide_level0_store:
+            level0 = set(frames.get("level0") or [])
+            trends, overall = without_level0(trends, overall, level0)
+            if selected_genres:
+                selected_genres = [g for g in selected_genres if g not in level0]
 
         # Choose y-axis field
         if display_type == "percentage":
@@ -480,14 +747,15 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         # Auto-select top genres if none chosen
         if not selected_genres:
-            avg = overall.groupby("genre")[y_col].mean().sort_values(ascending=False)
-            selected_genres = avg.head(top_n).index.tolist()
+            selected_genres = top_entities(overall, "genre", y_col, top_n)
 
         plot_df = trends[trends["genre"].isin(selected_genres)]
-        cats, series = _series_by_month(plot_df, "genre", y_col)
+        cats, series = _series_by_month(
+            plot_df, "genre", y_col, months=trends["month"], order=selected_genres
+        )
 
-        table = _summary_table(
-            overall.to_dict("records"),
+        table = capped_table(
+            overall,
             [
                 {"name": "Genre", "id": "genre", "type": "text"},
                 {"name": "Plays", "id": "play_count", "type": "numeric", "format": PLAYS_FORMAT},
@@ -501,8 +769,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             ],
             help_ids={"percentage": "genre_percentage", "top_artists": "top_artists"},
         )
-        options = _multi_line_options(cats, series, y_title)
-        return options, [table]
+        return _multi_line_options(cats, series, y_title), table
 
     @app.callback(
         [
@@ -519,18 +786,17 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         prevent_initial_call=False,
     )
     def update_artist_trends_graph(selected_artists, top_n, display_type, data, selection):
-        """Update artist trends line chart and summary table.
-
-        Uses a default (light) theme; a restyle-only callback updates
-        layout colors/templates on theme changes.
-        """
+        """Artist trends line chart and summary table."""
         # Only run when the Artists chart is mounted
         if selection != "artists":
             raise PreventUpdate
-        if not data or "artist_trends" not in data or "overall_artists" not in data:
-            raise PreventUpdate
-        trends = pd.read_json(StringIO(data["artist_trends"]), orient="split")
-        overall = pd.read_json(StringIO(data["overall_artists"]), orient="split")
+        frames = frames_from_store(data, "artists")
+        if frames is None:
+            return empty_chart(_store_message(data, "No artist data for this selection")), []
+        trends = frames["artist_trends"]
+        overall = frames["overall_artists"]
+        if overall.empty or trends.empty:
+            return empty_chart("No artist data for this selection"), []
 
         # Determine y-axis field
         if display_type == "percentage":
@@ -542,34 +808,15 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         # Auto-select if none chosen
         if not selected_artists:
-            avg = overall.groupby("artist")[y_col].mean().sort_values(ascending=False)
-            selected_artists = avg.head(top_n).index.tolist()
+            selected_artists = top_entities(overall, "artist", y_col, top_n)
 
-        plot_df = trends[trends["artist"].isin(selected_artists)].copy()
-        # Attach formatted artist genres for hover
-        if "artist" in overall.columns and "artist_genres" in overall.columns and not plot_df.empty:
-            genre_map = (
-                overall[["artist", "artist_genres"]]
-                .drop_duplicates("artist")
-                .assign(artist_genres=lambda d: d["artist_genres"].apply(fmt_genres))
-                .set_index("artist")["artist_genres"]
-                .to_dict()
-            )
-            plot_df["artist_genres"] = plot_df["artist"].map(genre_map)
-        # Build hover_data conditionally
-        hover_data = []
-        if "artist_genres" in plot_df.columns:
-            hover_data.append("artist_genres")
-        if "top_tracks" in plot_df.columns:
-            hover_data.append("top_tracks")
-        cats, series = _series_by_month(plot_df, "artist", y_col)
+        plot_df = trends[trends["artist"].isin(selected_artists)]
+        cats, series = _series_by_month(
+            plot_df, "artist", y_col, months=trends["month"], order=selected_artists
+        )
 
-        # Format genres and build table (robust to NaN/strings)
-
-        overall["artist_genres"] = overall["artist_genres"].apply(fmt_genres)
-        cols = ["artist", "artist_genres", "play_count", "unique_tracks", "percentage"]
-        table = _summary_table(
-            overall[cols].to_dict("records"),
+        table = capped_table(
+            overall,
             [
                 {"name": "Artist", "id": "artist", "type": "text"},
                 {"name": "Genres", "id": "artist_genres", "type": "text"},
@@ -588,9 +835,9 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 },
             ],
             help_ids={"percentage": "percentage", "unique_tracks": "unique_tracks"},
+            formatters={"artist_genres": fmt_genres},
         )
-        options = _multi_line_options(cats, series, y_title)
-        return options, [table]
+        return _multi_line_options(cats, series, y_title), table
 
     @app.callback(
         [
@@ -607,18 +854,17 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         prevent_initial_call=False,
     )
     def update_track_trends_graph(selected_tracks, top_n, display_type, data, selection):
-        """Update track trends line chart and summary table.
-
-        Uses a default (light) theme; a restyle-only callback updates
-        layout colors/templates on theme changes.
-        """
+        """Track trends line chart and summary table."""
         # Only run when the Tracks chart is mounted
         if selection != "tracks":
             raise PreventUpdate
-        if not data or "track_trends" not in data or "overall_tracks" not in data:
-            raise PreventUpdate
-        trends = pd.read_json(StringIO(data["track_trends"]), orient="split")
-        overall = pd.read_json(StringIO(data["overall_tracks"]), orient="split")
+        frames = frames_from_store(data, "tracks")
+        if frames is None:
+            return empty_chart(_store_message(data, "No track data for this selection")), []
+        trends = frames["track_trends"]
+        overall = frames["overall_tracks"]
+        if overall.empty or trends.empty:
+            return empty_chart("No track data for this selection"), []
 
         # Determine y-axis field
         if display_type == "percentage":
@@ -626,20 +872,19 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         else:
             y_col, y_title = "play_count", "Number of Plays"
 
-        # Auto-select if none chosen
+        # Auto-select if none chosen. The monthly frame is keyed by the
+        # "Title - Artist" label while the overall one is keyed by recording
+        # (ISRC), so a label can span several overall rows: rank by their sum.
         if not selected_tracks:
-            avg = overall.groupby("track_artist")[y_col].mean().sort_values(ascending=False)
-            selected_tracks = avg.head(top_n).index.tolist()
+            selected_tracks = top_entities(overall, "track_artist", y_col, top_n)
 
         plot_df = trends[trends["track_artist"].isin(selected_tracks)]
-        cats, series = _series_by_month(plot_df, "track_artist", y_col)
+        cats, series = _series_by_month(
+            plot_df, "track_artist", y_col, months=trends["month"], order=selected_tracks
+        )
 
-        # Prepare summary table
-        overall = overall.drop(columns=["track_artist"])
-        overall["artist_genres"] = overall["artist_genres"].apply(fmt_genres)
-        cols = ["track_name", "artist", "artist_genres", "play_count", "percentage"]
-        table = _summary_table(
-            overall[cols].to_dict("records"),
+        table = capped_table(
+            overall,
             [
                 {"name": "Track Name", "id": "track_name", "type": "text"},
                 {"name": "Artist", "id": "artist", "type": "text"},
@@ -653,9 +898,9 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 },
             ],
             help_ids={"percentage": "percentage"},
+            formatters={"artist_genres": fmt_genres},
         )
-        options = _multi_line_options(cats, series, y_title)
-        return options, [table]
+        return _multi_line_options(cats, series, y_title), table
 
     # Each chart also re-renders when the selector swaps which one is mounted,
     # which is what `rerender_on_tab_content` covers.

@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
+import numbers
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,14 +25,17 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from src.io import load_spotify_history
 from src.metrics.utils import extract_track_id
 
-# Local import kept optional to avoid hard dependency; function accepts either
-# a directory path of JSON exports or a prebuilt DataFrame of records.
-try:
-    from src.io import load_spotify_history  # type: ignore
-except Exception:  # pragma: no cover - defensive import
-    load_spotify_history = None  # type: ignore
+# Numeric timestamps at or above this are milliseconds since the epoch, below
+# it seconds. Spotify exports carry `offline_timestamp` in both units
+# depending on the export's age: 1e11 seconds is the year 5138 and 1e11
+# milliseconds is 1973, so no real value is ambiguous.
+_EPOCH_MS_THRESHOLD = 1e11
+# Exports also hold small junk values (1, 2, ...) where there is no offline
+# timestamp. Anything before 2000-01-01 predates Spotify and is not a time.
+_MIN_EPOCH_SECONDS = 946_684_800
 
 
 @dataclass
@@ -39,7 +44,8 @@ class IngestResult:
 
     Attributes:
         inserted_plays: Plays written to `fact_plays`.
-        deduped_plays: Rows already present, skipped by the anti-join.
+        deduped_plays: Usable track rows not written because the play was
+            already in `fact_plays` or was repeated within the export.
         inserted_tracks: New rows written to `dim_tracks`.
         existing_tracks: Tracks already known.
         skipped_rows: Export rows dropped before insert because they had an
@@ -56,21 +62,41 @@ class IngestResult:
     skipped_episodes: int = 0
 
 
+def _epoch_to_timestamp(value: float) -> str | None:
+    """Convert a Unix epoch in seconds or milliseconds to a naive-UTC ISO string.
+
+    Zero, negative and implausibly small values are Spotify's "no value" and
+    come back as None.
+    """
+    if not math.isfinite(value) or value <= 0:
+        return None
+    seconds = value / 1000.0 if value >= _EPOCH_MS_THRESHOLD else value
+    if seconds < _MIN_EPOCH_SECONDS:
+        return None
+    try:
+        parsed = dt.datetime.fromtimestamp(seconds, tz=dt.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return parsed.replace(tzinfo=None).isoformat(sep=" ", timespec="seconds")
+
+
 def _to_timestamp(ts: object) -> str | None:
     """Normalize input timestamp to ISO 8601 string without timezone.
 
     Args:
-        ts: Input timestamp as object (could be pd.Timestamp, str, dt.datetime, or None).
+        ts: A pd.Timestamp, datetime, ISO string, or a Unix epoch (int, float
+            or all-digit string, in seconds or milliseconds).
 
     Returns:
-        ISO 8601 string without timezone, or None if invalid.
+        ISO 8601 string in naive UTC, or None if missing or invalid.
     """
     # pd.NaT subclasses datetime.datetime but is not a pd.Timestamp, so it used
     # to reach the datetime branch and come back as the *string* "NaT". That
     # passed the caller's .notna() guard, reached the timestamp insert, and
     # failed the single ingest transaction -- rolling back every good row with
-    # an unhelpful message.
-    if ts is None or (not isinstance(ts, str) and pd.isna(ts)):
+    # an unhelpful message. pd.isna() is only asked about scalars: on a list
+    # it returns an array, whose truth value raises.
+    if ts is None or (not isinstance(ts, str) and pd.api.types.is_scalar(ts) and pd.isna(ts)):
         return None
     if isinstance(ts, pd.Timestamp):
         t = ts
@@ -78,10 +104,19 @@ def _to_timestamp(ts: object) -> str | None:
         if getattr(t, "tzinfo", None) is not None or getattr(t, "tz", None) is not None:
             t = t.tz_convert("UTC").tz_localize(None)
         return t.to_pydatetime().isoformat(sep=" ", timespec="seconds")
+    if isinstance(ts, bool):
+        return None
+    if isinstance(ts, numbers.Real):
+        # Spotify writes `offline_timestamp` as a number. Ignoring numbers
+        # stored NULL for every one of them.
+        return _epoch_to_timestamp(float(ts))
     if isinstance(ts, str):
+        text = ts.strip()
+        if text.isdigit():
+            return _epoch_to_timestamp(float(text))
         try:
             # Parse as UTC, then drop tz to get a naive datetime
-            parsed = pd.to_datetime(ts, errors="coerce", utc=True)
+            parsed = pd.to_datetime(text, errors="coerce", utc=True)
             if pd.isna(parsed):
                 return None
             return parsed.tz_localize(None).to_pydatetime().isoformat(sep=" ", timespec="seconds")
@@ -164,31 +199,24 @@ def load_history_into_fact_plays(
     if missing:
         raise KeyError(f"Missing required columns: {missing}. Got: {sorted(df.columns)}")
 
-    # Deduplicate
-    df = df.drop_duplicates(subset=["spotify_track_uri", "ts"], keep="first")
-
-    # Ensure timestamp is string ISO
+    # Normalize every row *before* any deduplication, so the skipped counts
+    # below describe the export itself. Deduplicating first reported two
+    # copies of a bad row, or of an episode, as one.
     df["played_at_iso"] = df["ts"].apply(_to_timestamp)
-
-    # Extract Spotify track IDs
     df["spotify_track_id_only"] = df["spotify_track_uri"].apply(extract_track_id)
-    # Filter to track plays only
-    mask_tracks = df["spotify_track_id_only"].notna() & df["played_at_iso"].notna()
-    if "spotify_episode_uri" in df.columns:
-        mask_tracks &= df["spotify_episode_uri"].isna()
-    if "episode_name" in df.columns:
-        mask_tracks &= df["episode_name"].isna()
 
-    # Count what is being dropped and why, so a lossy export is reportable.
-    unusable = int((~(df["spotify_track_id_only"].notna() & df["played_at_iso"].notna())).sum())
     episode_mask = pd.Series(False, index=df.index)
     if "spotify_episode_uri" in df.columns:
         episode_mask |= df["spotify_episode_uri"].notna()
     if "episode_name" in df.columns:
         episode_mask |= df["episode_name"].notna()
+    usable = df["spotify_track_id_only"].notna() & df["played_at_iso"].notna()
+    mask_tracks = usable & ~episode_mask
+
+    # Count what is being dropped and why, so a lossy export is reportable.
+    # An episode row is counted as an episode whether or not it is usable.
     skipped_episodes = int(episode_mask.sum())
-    # A row with no track id that is also an episode is counted as an episode.
-    skipped_rows = max(0, unusable - int((episode_mask & ~mask_tracks).sum()))
+    skipped_rows = int((~usable & ~episode_mask).sum())
     if skipped_rows:
         logging.warning(
             "Dropping %d export row(s) with an unparseable timestamp or no track URI",
@@ -198,6 +226,7 @@ def load_history_into_fact_plays(
         logging.info("Skipping %d podcast episode row(s)", skipped_episodes)
 
     df_tracks = df.loc[mask_tracks].copy()
+    usable_track_rows = len(df_tracks)
     # Remove within-batch dups after normalization
     df_tracks = df_tracks.drop_duplicates(
         subset=["spotify_track_id_only", "played_at_iso"],
@@ -253,7 +282,6 @@ def load_history_into_fact_plays(
                 if "ms_played" in df_tracks.columns
                 else None,
                 "conn_country": df_tracks.get("conn_country"),
-                "ip_addr": df_tracks.get("ip_addr"),
                 "reason_start": df_tracks.get("reason_start"),
                 "reason_end": df_tracks.get("reason_end"),
                 "shuffle": df_tracks.get("shuffle"),
@@ -309,7 +337,9 @@ def load_history_into_fact_plays(
                   ON f.user_id = p.user_id AND f.track_id = p.track_id AND f.played_at = p.played_at
                 """
             ).fetchall()[0][0]
-            deduped_plays = int(len(plays_df) - inserted_plays)
+            # Includes rows repeated within the export, not only plays
+            # already in the table.
+            deduped_plays = int(usable_track_rows - inserted_plays)
 
             conn.execute(
                 """
@@ -342,7 +372,10 @@ def load_history_into_fact_plays(
                     p.device_type,
                     p.duration_ms,
                     p.conn_country,
-                    p.ip_addr,
+                    -- ip_addr: the export's IP address is deliberately not
+                    -- stored. Nothing reads it and it is personal data; the
+                    -- column stays (NULL) so existing databases keep working.
+                    NULL,
                     p.reason_start,
                     p.reason_end,
                     p.shuffle,
@@ -355,6 +388,23 @@ def load_history_into_fact_plays(
                   ON f.user_id = p.user_id AND f.track_id = p.track_id AND f.played_at = p.played_at
                 """
             )
+
+            # Plays ingested before numeric offline timestamps were parsed
+            # hold NULL there. The anti-join above skips them as duplicates,
+            # so fill the gap here; re-running the ingest repairs old rows.
+            if plays_df["offline_timestamp"].notna().any():
+                conn.execute(
+                    """
+                    UPDATE fact_plays AS f
+                    SET offline_timestamp = CAST(p.offline_timestamp AS TIMESTAMP)
+                    FROM df_plays p
+                    WHERE f.user_id = p.user_id
+                      AND f.track_id = p.track_id
+                      AND f.played_at = p.played_at
+                      AND f.offline_timestamp IS NULL
+                      AND p.offline_timestamp IS NOT NULL
+                    """
+                )
     except Exception:
         conn.rollback()
         raise

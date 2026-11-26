@@ -1,18 +1,22 @@
-"""Simple CLI for Slopify Wrapped tasks.
+"""The `slopify` CLI: build and enrich the DuckDB database (see DDL.sql).
 
-Provides an `ingest-history` command to load Spotify listening history into
-the normalized DuckDB schema (see DDL.sql).
+One command per pipeline step, `pipeline` to run them all in order, and
+`status` to report what is populated.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
 import duckdb
 
 from .api.api import (
+    MissingCredentialsError,
+    SpotifyFetchError,
     fetch_album_cache,
     fetch_artist_cache,
     populate_artist_genre_evidence_from_cache,
@@ -23,13 +27,51 @@ from .api.api import (
     populate_tracks_from_cached_albums,
 )
 from .db_ingest import IngestResult, load_history_into_fact_plays
+from .load_genre_taxonomy import load_genre_taxonomy
 from .status import collect_status
+
+# Defaults that name files shipped with the repository are anchored to it, so
+# the CLI works from any working directory. The database path is the
+# exception: it is where *your* data lives, so it stays relative to the
+# working directory unless --db or MUSIC_DB says otherwise.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_DDL = REPO_ROOT / "DDL.sql"
+DEFAULT_TAXONOMY = REPO_ROOT / "genre_taxonomy_results.json"
+DEFAULT_DB = Path("data/db/music.db")
+
+# Every command takes the database the same way: --db, else MUSIC_DB (the
+# variable the dashboard reads), else the default.
+db_option = click.option(
+    "--db",
+    "db_path",
+    type=click.Path(path_type=Path),
+    default=DEFAULT_DB,
+    envvar="MUSIC_DB",
+    show_default=True,
+    show_envvar=True,
+    help="Path to DuckDB database file.",
+)
+
+
+@contextmanager
+def _api_errors() -> Iterator[None]:
+    """Turn an API step's expected failures into a one-line error and exit 1.
+
+    A partial fetch failure is raised only after what was fetched has been
+    applied, so the message is all the user needs: re-running retries the rest.
+    """
+    try:
+        yield
+    except (SpotifyFetchError, MissingCredentialsError) as e:
+        raise click.ClickException(str(e)) from e
 
 
 def _maybe_apply_ddl(db_path: Path, ddl_path: Path) -> None:
     if not ddl_path.exists():
         raise click.ClickException(f"DDL file not found: {ddl_path}")
     sql = ddl_path.read_text(encoding="utf-8")
+    # DuckDB creates the file but not the directory it lives in.
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = duckdb.connect(str(db_path))
     try:
         # DuckDB accepts multi-statement strings, so hand it the whole file.
@@ -67,20 +109,13 @@ def main(verbose: int) -> None:
 
 
 @main.command("init-db")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file to initialize.",
-)
+@db_option
 @click.option(
     "--ddl",
     "ddl_path",
     type=click.Path(path_type=Path),
-    default=Path("DDL.sql"),
-    show_default=True,
+    default=DEFAULT_DDL,
+    show_default="DDL.sql at the repository root",
     help="Path to DDL file with schema definitions.",
 )
 def init_db(db_path: Path, ddl_path: Path) -> None:
@@ -90,9 +125,6 @@ def init_db(db_path: Path, ddl_path: Path) -> None:
     Safe to run on existing databases (uses IF NOT EXISTS for most objects).
     """
     click.echo(f"Initializing database {db_path} with schema from {ddl_path}...")
-
-    # Create parent directory if needed
-    db_path.parent.mkdir(parents=True, exist_ok=True)
 
     _maybe_apply_ddl(db_path, ddl_path)
 
@@ -115,19 +147,12 @@ def init_db(db_path: Path, ddl_path: Path) -> None:
 
 
 @main.command("ingest-history")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--user-id",
     type=str,
     required=True,
-    help="User id (required), e.g. ben.greenawald.",
+    help="User id (required), e.g. alice.",
 )
 @click.option(
     "--history-dir",
@@ -145,8 +170,8 @@ def init_db(db_path: Path, ddl_path: Path) -> None:
     "--ddl",
     "ddl_path",
     type=click.Path(path_type=Path),
-    default=Path("DDL.sql"),
-    show_default=True,
+    default=DEFAULT_DDL,
+    show_default="DDL.sql at the repository root",
     help="Path to DDL file (used with --apply-ddl).",
 )
 def ingest_history(
@@ -159,9 +184,9 @@ def ingest_history(
     """Load listening history JSON files into `fact_plays`.
 
     Example:
-      slopify ingest-history --user-id egreenawald \
+      slopify ingest-history --user-id <user-id> \
         --db data/db/music.db \
-        --history-dir data/egreenawald/listening_history \
+        --history-dir data/<user-id>/listening_history \
         --apply-ddl
     """
     if apply_ddl:
@@ -198,14 +223,7 @@ def ingest_history(
 
 
 @main.command("ingest-track-metadata")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -225,26 +243,21 @@ def ingest_track_metadata(db_path: Path, limit: int | None, cache_dir: Path | No
         + (f" (limit={limit})" if limit else "")
     )
 
-    counts = populate_track_metadata(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-    )
+    with _api_errors():
+        counts = populate_track_metadata(
+            db_path=db_path,
+            cache_dir=str(cache_dir) if cache_dir else None,
+            limit=limit,
+        )
 
     click.echo(
-        f"Updated isrc: {counts['isrc']} | duration_ms: {counts['duration_ms']} | explicit: {counts['explicit']}"
+        f"Updated isrc: {counts['isrc']} | duration_ms: {counts['duration_ms']} | "
+        f"explicit: {counts['explicit']}"
     )
 
 
 @main.command("ingest-track-albums")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -263,11 +276,12 @@ def ingest_track_albums(db_path: Path, limit: int | None, cache_dir: Path | None
         f"Populating album_id and dim_albums in {db_path}" + (f" (limit={limit})" if limit else "")
     )
 
-    counts = populate_track_albums(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-    )
+    with _api_errors():
+        counts = populate_track_albums(
+            db_path=db_path,
+            cache_dir=str(cache_dir) if cache_dir else None,
+            limit=limit,
+        )
 
     click.echo(
         f"Inserted albums: {counts['albums_inserted']} | Tracks updated: {counts['tracks_updated']}"
@@ -275,14 +289,7 @@ def ingest_track_albums(db_path: Path, limit: int | None, cache_dir: Path | None
 
 
 @main.command("ingest-track-artists")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -302,26 +309,22 @@ def ingest_track_artists(db_path: Path, limit: int | None, cache_dir: Path | Non
         + (f" (limit={limit})" if limit else "")
     )
 
-    counts = populate_track_artists(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-    )
+    with _api_errors():
+        counts = populate_track_artists(
+            db_path=db_path,
+            cache_dir=str(cache_dir) if cache_dir else None,
+            limit=limit,
+        )
 
     click.echo(
-        f"Inserted artists: {counts['artists_inserted']} | Bridges inserted: {counts['bridges_inserted']}"
+        f"Inserted artists: {counts['artists_inserted']} | "
+        f"Bridges inserted: {counts['bridges_inserted']} | "
+        f"Tracks from album cache: {counts['tracks_from_album_cache']}"
     )
 
 
 @main.command("fetch-album-cache")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -336,7 +339,7 @@ def ingest_track_artists(db_path: Path, limit: int | None, cache_dir: Path | Non
 )
 @click.option(
     "--workers",
-    type=int,
+    type=click.IntRange(min=1),
     default=1,
     show_default=True,
     help="Concurrent worker threads for API requests.",
@@ -349,27 +352,22 @@ def fetch_album_cache_cmd(
     Run this after `ingest-track-albums` and before
     `ingest-tracks-from-albums`, which reads the cache this command fills.
     """
-    counts = fetch_album_cache(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-        max_workers=workers,
-    )
+    with _api_errors():
+        counts = fetch_album_cache(
+            db_path=db_path,
+            cache_dir=str(cache_dir) if cache_dir else None,
+            limit=limit,
+            max_workers=workers,
+        )
     click.echo(
         f"Albums in DB: {counts['albums_in_db']} | "
-        f"Already cached: {counts['already_cached']} | Fetched: {counts['fetched']}"
+        f"Already cached: {counts['already_cached']} | Fetched: {counts['fetched']} | "
+        f"Tracklists completed: {counts['tracklists_completed']}"
     )
 
 
 @main.command("fetch-artist-cache")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -384,7 +382,7 @@ def fetch_album_cache_cmd(
 )
 @click.option(
     "--workers",
-    type=int,
+    type=click.IntRange(min=1),
     default=1,
     show_default=True,
     help="Concurrent worker threads for API requests.",
@@ -397,12 +395,13 @@ def fetch_artist_cache_cmd(
     Run this after `ingest-track-artists` and before `ingest-artist-genres`,
     which reads the cache this command fills.
     """
-    counts = fetch_artist_cache(
-        db_path=db_path,
-        cache_dir=str(cache_dir) if cache_dir else None,
-        limit=limit,
-        max_workers=workers,
-    )
+    with _api_errors():
+        counts = fetch_artist_cache(
+            db_path=db_path,
+            cache_dir=str(cache_dir) if cache_dir else None,
+            limit=limit,
+            max_workers=workers,
+        )
     click.echo(
         f"Artists in DB: {counts['artists_in_db']} | "
         f"Already cached: {counts['already_cached']} | Fetched: {counts['fetched']}"
@@ -410,14 +409,7 @@ def fetch_artist_cache_cmd(
 
 
 @main.command("ingest-artist-genres")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -442,15 +434,61 @@ def ingest_artist_genres(db_path: Path, limit: int | None, cache_dir: Path | Non
     )
 
 
-@main.command("link-artist-genres")
+@main.command("load-genre-taxonomy")
+@db_option
 @click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
+    "--json",
+    "mapping_file",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=DEFAULT_TAXONOMY,
+    show_default="genre_taxonomy_results.json at the repository root",
+    help="Taxonomy JSON mapping each Spotify genre tag to its parent genres.",
 )
+@click.option(
+    "--multi-parent/--single-parent",
+    default=True,
+    show_default=True,
+    help="Link a subgenre under every parent the taxonomy lists for it, or only the first.",
+)
+def load_genre_taxonomy_cmd(db_path: Path, mapping_file: Path, multi_parent: bool) -> None:
+    """Load the genre taxonomy that `link-artist-genres` maps tags onto.
+
+    Synchronizes `dim_genres`, `map_genre` and `genre_hierarchy` with the
+    JSON checked in at the repository root. Re-running with the same file
+    changes nothing; after the file changes, tags are re-pointed, stale
+    hierarchy links are removed and genres no longer in the file are
+    deactivated (never deleted).
+    """
+    counts = load_genre_taxonomy(
+        db_path=db_path, mapping_file=mapping_file, multi_parent=multi_parent
+    )
+    click.echo(
+        " | ".join(
+            [
+                f"Subgenres inserted: {counts['inserted_subgenres_level1']}",
+                f"Tag mappings inserted: {counts['inserted_map_genre']}",
+                f"Hierarchy links inserted: {counts['inserted_genre_hierarchy']}",
+                f"Parent genres inserted: {counts['inserted_dim_genres']}",
+            ]
+        )
+    )
+    changed = {
+        "Genres updated": counts["updated_genres"],
+        "Genres deactivated": counts["deactivated_genres"],
+        "Tag mappings re-pointed": counts["updated_map_genre"],
+        "Tag mappings removed": counts["deleted_map_genre"],
+        "Hierarchy links removed": counts["deleted_genre_hierarchy"],
+    }
+    if any(changed.values()):
+        click.echo(" | ".join(f"{label}: {n}" for label, n in changed.items() if n))
+        click.echo(
+            "The taxonomy changed for existing genres. `link-artist-genres` only adds "
+            "links, so artists keep any link made through the old mapping."
+        )
+
+
+@main.command("link-artist-genres")
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -483,14 +521,7 @@ def link_artist_genres(db_path: Path, limit: int | None, cache_dir: Path | None)
 
 
 @main.command("ingest-tracks-from-albums")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--limit",
     type=int,
@@ -511,19 +542,15 @@ def ingest_tracks_from_albums(db_path: Path, limit: int | None, cache_dir: Path 
         limit=limit,
     )
     click.echo(
-        f"Albums scanned: {counts['albums_scanned']} | Tracks inserted: {counts['tracks_inserted']} | Tracks updated: {counts['tracks_updated']}"
+        f"Albums scanned: {counts['albums_scanned']} | "
+        f"Tracks inserted: {counts['tracks_inserted']} | "
+        f"Tracks updated: {counts['tracks_updated']} | "
+        f"Albums truncated: {counts['albums_truncated']}"
     )
 
 
 @main.command("status")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 def status_cmd(db_path: Path) -> None:
     """Report what is populated in the database and what is missing.
 
@@ -551,20 +578,13 @@ def status_cmd(db_path: Path) -> None:
 
 
 @main.command("pipeline")
-@click.option(
-    "--db",
-    "db_path",
-    type=click.Path(path_type=Path),
-    default=Path("data/db/music.db"),
-    show_default=True,
-    help="Path to DuckDB database file.",
-)
+@db_option
 @click.option(
     "--ddl",
     "ddl_path",
     type=click.Path(path_type=Path),
-    default=Path("DDL.sql"),
-    show_default=True,
+    default=DEFAULT_DDL,
+    show_default="DDL.sql at the repository root",
     help="Schema applied first (idempotent).",
 )
 @click.option("--user-id", type=str, default=None, help="Ingest this user's history first.")
@@ -582,7 +602,7 @@ def status_cmd(db_path: Path) -> None:
 )
 @click.option(
     "--workers",
-    type=int,
+    type=click.IntRange(min=1),
     default=1,
     show_default=True,
     help="Concurrent worker threads for the fetch-* steps.",
@@ -590,7 +610,18 @@ def status_cmd(db_path: Path) -> None:
 @click.option(
     "--skip-api",
     is_flag=True,
-    help="Run only the steps that read the local cache; make no Spotify API calls.",
+    help=(
+        "Make no Spotify API calls: skip every step that can reach Spotify. That "
+        "includes the ingest-track-* steps, which read the cache but fetch what it lacks."
+    ),
+)
+@click.option(
+    "--taxonomy",
+    "taxonomy_file",
+    type=click.Path(path_type=Path, exists=True, dir_okay=False),
+    default=DEFAULT_TAXONOMY,
+    show_default="genre_taxonomy_results.json at the repository root",
+    help="Genre taxonomy JSON for the load-genre-taxonomy step.",
 )
 @click.option("--dry-run", is_flag=True, help="List the steps that would run, and stop.")
 @click.pass_context
@@ -603,16 +634,16 @@ def pipeline_cmd(
     cache_dir: Path | None,
     workers: int,
     skip_api: bool,
+    taxonomy_file: Path,
     dry_run: bool,
 ) -> None:
     """Run the whole documented sequence, in order, then `status`.
 
     Applies the schema, optionally ingests one user's history, enriches
     tracks, albums and artists, fills both API caches before the steps that
-    read them, links genres, and finishes with the status report (whose exit
-    code it returns). Every step only fills what is missing, so re-running is
-    safe and cheap. The genre taxonomy is loaded separately
-    (`python -m src.load_genre_taxonomy`).
+    read them, loads the genre taxonomy, links genres, and finishes with the
+    status report (whose exit code it returns). Every step only fills what is
+    missing, so re-running is safe and cheap.
     """
     if (user_id is None) != (history_dir is None):
         raise click.UsageError("--user-id and --history-dir go together.")
@@ -646,6 +677,12 @@ def pipeline_cmd(
         ("ingest-track-artists", True, ingest_track_artists, cache),
         ("fetch-artist-cache", True, fetch_artist_cache_cmd, fetch),
         ("ingest-artist-genres", False, ingest_artist_genres, cache),
+        (
+            "load-genre-taxonomy",
+            False,
+            load_genre_taxonomy_cmd,
+            {"db_path": db_path, "mapping_file": taxonomy_file, "multi_parent": True},
+        ),
         ("link-artist-genres", False, link_artist_genres, cache),
     ]
     selected = [step for step in steps if not (skip_api and step[1])]

@@ -15,4 +15,4 @@ command lists here.
 ## Working Rules
 - Never commit secrets: API keys belong in a local `.env` (see `.env.example`).
 - Keep large data (`data/`, `resources/`, `tmp/`) out of git.
-- Dash E2E tests may be skipped in CI (`CI` env var); run `uv run python -m pytest tests/` locally before opening a PR.
+- CI deselects the Selenium browser test (`-m "not e2e"`); run `uv run python -m pytest tests/ -m "not e2e"` before every commit, and the full `uv run python -m pytest tests/` (needs Chrome) locally before opening a PR.

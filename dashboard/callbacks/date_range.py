@@ -31,9 +31,23 @@ _RELATIVE_PRESETS = {
 Selector = Callable[[pd.DataFrame, object], pd.DataFrame]
 
 
-def _as_date(ts) -> datetime:
-    """Drop the time of day; these controls pick whole days."""
+def _as_date(ts) -> datetime | None:
+    """Drop the time of day; these controls pick whole days.
+
+    A missing timestamp (`NaT`, as the min/max of no rows) gives None.
+    """
+    if ts is None or pd.isna(ts):
+        return None
     return datetime(ts.year, ts.month, ts.day)
+
+
+def is_complete_range(value) -> bool:
+    """Whether the picker holds both ends of a range.
+
+    Mid-selection it reports `[start, None]`; acting on that queries a range
+    nobody asked for, so callbacks reading the picker should wait.
+    """
+    return isinstance(value, (list, tuple)) and len(value) == 2 and all(value)
 
 
 def _bounds(df: pd.DataFrame, selector: Selector, selection) -> tuple[datetime, datetime]:
@@ -41,11 +55,19 @@ def _bounds(df: pd.DataFrame, selector: Selector, selection) -> tuple[datetime, 
 
     Falls back to the whole frame when the selection matches nothing, so the
     picker still lands on a usable range instead of raising.
+
+    Raises:
+        PreventUpdate: There are no plays at all (an empty database), so there
+            is no range to move the picker to.
     """
     subset = selector(df, selection)
     if subset.empty:
         subset = df
-    return _as_date(subset["ts"].min()), _as_date(subset["ts"].max())
+    ts = pd.to_datetime(subset["ts"], errors="coerce")
+    start, end = _as_date(ts.min()), _as_date(ts.max())
+    if start is None or end is None:
+        raise PreventUpdate
+    return start, end
 
 
 def _single_user(df: pd.DataFrame, user_id) -> pd.DataFrame:
@@ -73,7 +95,7 @@ def _register_controls(
     selection_id: str,
     selector: Selector,
 ) -> None:
-    """Register one tab's reset / preset / manual-change trio.
+    """Register one tab's reset / preset / manual-change callbacks.
 
     Args:
         app: Dash application instance.
@@ -102,6 +124,21 @@ def _register_controls(
         return [start, end], "reset"
 
     @app.callback(
+        Output(preset_id, "value", allow_duplicate=True),
+        Input(reset_id, "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def mark_preset_on_reset(n_clicks: int):
+        """Move the chip to "All", which is the range a reset selects.
+
+        Otherwise the chip of whatever preset came before stayed highlighted
+        over a range it no longer described.
+        """
+        if not n_clicks:
+            raise PreventUpdate
+        return "all"
+
+    @app.callback(
         Output(range_id, "value", allow_duplicate=True),
         Output(source_id, "data", allow_duplicate=True),
         Input(preset_id, "value"),
@@ -121,7 +158,9 @@ def _register_controls(
             start = min_date
         else:
             raise PreventUpdate
-        return [start, end], "preset"
+        # "Last 5y" over two years of data starts where the data does; the
+        # picker cannot show a date before its minimum.
+        return [max(start, min_date), end], "preset"
 
     @app.callback(
         Output(preset_id, "value"),
@@ -132,7 +171,7 @@ def _register_controls(
     )
     def set_preset_on_date_change(value, source):
         """Mark the preset "custom", but only when the user moved the dates."""
-        if not value or len(value) != 2:
+        if not is_complete_range(value):
             raise PreventUpdate
         if source in {"preset", "reset"}:
             # Clear the source so a later manual change is still detected.

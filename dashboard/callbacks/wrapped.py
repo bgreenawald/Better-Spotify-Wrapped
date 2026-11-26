@@ -2,6 +2,8 @@
 
 The expensive filtering and metric work happens once in `update_tab_1_data`,
 which writes its results to `tab-1-data`; every chart below reads that store.
+The payload is small by construction (ten rows per bar chart, the sunburst's
+wedges, one row per day), so unlike the Trends frames it travels in the store.
 `theme-store` is deliberately not an input to any of them -- the clientside
 renderer merges the current theme over the options it is given, so flipping to
 dark mode must not re-run the queries.
@@ -9,6 +11,7 @@ dark mode must not re-run the queries.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from io import StringIO
 
@@ -17,11 +20,13 @@ from dash import Dash, Input, Output, State
 from dash.exceptions import PreventUpdate
 
 from dashboard.callbacks.cache import (
+    GENRE_SUNBURST_CACHE,
     TOP_ALBUMS_CACHE,
-    TOP_GENRES_WRAPPED_CACHE,
+    db_signature,
     make_wrapped_cache_key,
 )
 from dashboard.callbacks.helpers import (
+    chart_fn,
     compute_left_margin,
     empty_chart,
     register_highcharts_renderer,
@@ -36,9 +41,14 @@ from src.metrics.metrics import (
     get_most_played_tracks,
     get_playcount_by_day,
     get_top_albums,
-    get_top_artist_genres,
 )
+from src.metrics.utils import local_ts_sql
 from src.preprocessing import get_filtered_plays
+
+logger = logging.getLogger(__name__)
+
+# Bars per Wrapped chart; nothing beyond these rows is computed into the store.
+TOP_N = 10
 
 
 def years_by_user(bounds: pd.DataFrame) -> tuple[dict[str, list[int]], list[int]]:
@@ -60,6 +70,89 @@ def years_by_user(bounds: pd.DataFrame) -> tuple[dict[str, list[int]], list[int]
     return per_user, sorted(years["year"].unique().tolist())
 
 
+def load_years_by_user() -> tuple[dict[str, list[int]], list[int]]:
+    """`years_by_user`, read from the database as it is now.
+
+    Used when the database file has changed since startup (a re-ingest while
+    the server runs), at which point the bounds frame the app was built with
+    no longer describes it.
+    """
+    local_ts = local_ts_sql("played_at")
+    with db_cursor() as con:
+        rows = con.execute(
+            f"""
+            SELECT DISTINCT user_id, CAST(EXTRACT(year FROM {local_ts}) AS INTEGER) AS yr
+            FROM fact_plays
+            WHERE played_at IS NOT NULL
+            ORDER BY 1, 2
+            """
+        ).fetchall()
+    per_user: dict[str, list[int]] = {}
+    for user, year in rows:
+        per_user.setdefault(str(user), []).append(int(year))
+    return per_user, sorted({year for years in per_user.values() for year in years})
+
+
+def pick_year(years: list[int], current_year: object, user_id: object, search: str | None):
+    """Which year the dropdown should hold after the user (or the page) changed.
+
+    A year named in the URL wins only while the URL describes this user: it
+    names the same user, or none (a bare `?year=` link). The URL is rewritten
+    after every user or year change, but asynchronously, so on a manual user
+    switch it can still describe the previous user; letting its year win then
+    overrode the year the dropdown actually held.
+
+    Otherwise the current year is kept if the user has it, else their latest.
+    """
+    url = parse_url_state(search)
+    url_user, url_year = url.get("user"), url.get("year")
+    describes_user = url_user is None or (user_id is not None and url_user == str(user_id))
+    if describes_user and url_year and url_year.isdigit() and int(url_year) in years:
+        return int(url_year)
+    if current_year in years:
+        return current_year
+    return years[-1] if years else None
+
+
+def sunburst_points(sb: pd.DataFrame) -> list[dict]:
+    """Highcharts sunburst points for `get_genre_sunburst_rows` output.
+
+    Ids are positional ("p0", "p0c3"), never derived from the names: slugging
+    them made "hip hop" and "hip-hop" the same id, which Highcharts rejects
+    (error #31) and which blanked the whole chart.
+    """
+    points: list[dict] = [{"id": "root", "name": "Genres"}]
+    parent_ids: dict[str, str] = {}
+    children = 0
+    for parent, child, value, top_artists in zip(
+        sb["parent"],
+        sb["child"],
+        sb["value"],
+        sb["top_artists"] if "top_artists" in sb.columns else [None] * len(sb),
+        strict=True,
+    ):
+        if pd.isna(parent) or pd.isna(child) or pd.isna(value):
+            continue
+        p, c, v = str(parent), str(child), int(value)
+        if not p or not c or v <= 0:
+            continue
+        if p not in parent_ids:
+            parent_ids[p] = f"p{len(parent_ids)}"
+            points.append({"id": parent_ids[p], "parent": "root", "name": p})
+        point = {
+            "id": f"{parent_ids[p]}c{children}",
+            "parent": parent_ids[p],
+            "name": c,
+            "value": v,
+        }
+        children += 1
+        # get_genre_sunburst_rows renders top_artists as one string.
+        if isinstance(top_artists, str) and top_artists:
+            point["custom"] = {"top_artists": top_artists}
+        points.append(point)
+    return points if children else []
+
+
 def register(app: Dash, df: pd.DataFrame) -> None:
     """Register the Wrapped tab's data store, figures and chart renderers.
 
@@ -68,7 +161,20 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         df: The startup bounds frame (`user_id`, local-time `ts`), which gives
             each user's years for the year dropdown.
     """
-    user_years, all_years = years_by_user(df)
+    # The years known at startup, and the database they were read from.
+    years_state = {"signature": db_signature(), "years": years_by_user(df)}
+
+    def current_years() -> tuple[dict[str, list[int]], list[int]]:
+        """Each user's years, re-read if the database changed since last time."""
+        signature = db_signature()
+        if signature != years_state["signature"] and signature[0]:
+            try:
+                years_state["years"] = load_years_by_user()
+                years_state["signature"] = signature
+            except Exception:
+                # Keep serving the years we have; the next call retries.
+                logger.warning("Could not refresh the year list", exc_info=True)
+        return years_state["years"]
 
     @app.callback(
         Output("year-dropdown", "options"),
@@ -82,18 +188,12 @@ def register(app: Dash, df: pd.DataFrame) -> None:
 
         The layout builds the dropdown once from every user's years, so it
         offered years in which the selected user had no plays and every chart
-        came back empty. A year named in the URL wins (the URL is kept in step
-        with the dropdown, so after load this is the current year); then the
-        current year if still valid; otherwise the user's latest year.
+        came back empty. See `pick_year` for which year is then selected.
         """
+        user_years, all_years = current_years()
         years = user_years.get(str(user_id), []) if user_id else all_years
         options = [{"label": str(year), "value": year} for year in years]
-        url_year = parse_url_state(search).get("year")
-        if url_year and url_year.isdigit() and int(url_year) in years:
-            return options, int(url_year)
-        if current_year in years:
-            return options, current_year
-        return options, (years[-1] if years else None)
+        return options, pick_year(years, current_year, user_id, search)
 
     # --- Wrapped Tab (Tab 1): Build a single data store, then per-figure callbacks ---
 
@@ -108,7 +208,12 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             Input("excluded-genres-filter-dropdown", "value"),
             Input("excluded-artists-filter-dropdown", "value"),
             Input("excluded-albums-filter-dropdown", "value"),
+            # An Input, not a State: the callback does nothing while another
+            # tab is showing, so arriving on this tab is what has to load the
+            # data for whatever the filters now are.
+            Input("main-tabs", "value"),
         ],
+        State("tab-1-data", "data"),
     )
     def update_tab_1_data(
         user_id,
@@ -119,21 +224,44 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         excluded_genres,
         excluded_artists,
         excluded_albums,
+        tab="wrapped",
+        current=None,
     ):
-        """Serialize filtered data for Wrapped tab to a single store.
+        """Compute everything the Wrapped tab shows into one small store.
 
-        Returns JSON-serialized DataFrames and preformatted stats summary.
+        The payload: `key` (hash of the filters and the database signature),
+        `user`, `year`, `top_tracks`, `top_artists`, `top_albums` (ten rows each, JSON),
+        `top_genres_sunburst` and `daily_counts` (JSON), `stats_summary` and
+        `play_count`. Without a user or year it is just `{"message": ...}`.
         """
+        if tab != "wrapped":
+            # Not showing: run no queries. Switching to the tab re-fires this.
+            raise PreventUpdate
         if not selected_year or not user_id:
-            # No context; leave store unchanged to avoid clearing graphs
+            # Say so, rather than leaving the previous selection's charts up.
+            return {"message": "Select a user and a year"}
+
+        w_key = make_wrapped_cache_key(
+            user_id,
+            selected_year,
+            exclude_december,
+            remove_incognito,
+            excluded_tracks or [],
+            excluded_artists or [],
+            excluded_albums or [],
+            excluded_genres or [],
+        )
+        if isinstance(current, dict) and current.get("key") == w_key:
+            # Same filters and database as what is on screen (e.g. the user
+            # left the tab and came back): nothing to redo.
             raise PreventUpdate
 
         with db_cursor() as con:
             filtered = get_filtered_plays(
                 con,
                 user_id=user_id,
-                start_date=datetime(selected_year, 1, 1),
-                end_date=datetime(selected_year, 12, 31),
+                start_date=datetime(int(selected_year), 1, 1),
+                end_date=datetime(int(selected_year), 12, 31),
                 exclude_december=exclude_december,
                 remove_incognito=remove_incognito,
                 excluded_tracks=excluded_tracks,
@@ -142,47 +270,42 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                 excluded_genres=excluded_genres,
             )
 
-            # Compute per-section aggregates (with small LRU caches where applicable)
-            top_tracks = get_most_played_tracks(filtered, con=con, limit=10)
-            top_artists = get_most_played_artists(filtered, con=con, limit=10)
+            top_tracks = get_most_played_tracks(filtered, con=con, limit=TOP_N)
+            top_artists = get_most_played_artists(filtered, con=con, limit=TOP_N)
 
-            w_key = make_wrapped_cache_key(
-                user_id,
-                selected_year,
-                exclude_december,
-                remove_incognito,
-                excluded_tracks or [],
-                excluded_artists or [],
-                excluded_albums or [],
-                excluded_genres or [],
-            )
-            cached_albums = TOP_ALBUMS_CACHE.get(w_key)
-            if cached_albums is None:
+            # The two slowest sections are cached. Only the chart's ten albums
+            # are kept: the full frame, track lists and all, ran to ~800 KB
+            # for a busy year.
+            top_albums = TOP_ALBUMS_CACHE.get(w_key)
+            if top_albums is None:
                 top_albums = get_top_albums(filtered, con=con)
+                if "album_score" in top_albums.columns:
+                    top_albums = top_albums.sort_values(
+                        "album_score", ascending=False, kind="stable"
+                    )
+                top_albums = top_albums.head(TOP_N).reset_index(drop=True)
                 TOP_ALBUMS_CACHE.set(w_key, top_albums)
-            else:
-                top_albums = cached_albums
 
-            cached_top_genres = TOP_GENRES_WRAPPED_CACHE.get(w_key)
-            if cached_top_genres is None:
-                top_genres = get_top_artist_genres(filtered, con=con)
-                TOP_GENRES_WRAPPED_CACHE.set(w_key, top_genres)
-            else:
-                top_genres = cached_top_genres
+            sb_rows = GENRE_SUNBURST_CACHE.get(w_key)
+            if sb_rows is None:
+                sb_rows = get_genre_sunburst_rows(filtered, con=con)
+                GENRE_SUNBURST_CACHE.set(w_key, sb_rows)
 
-            sb_rows = get_genre_sunburst_rows(filtered, con=con)
             # One row per day, not one per (day, song): the per-song frame was
             # ~460k rows (21 MB of JSON) on a full history, shipped to the
             # browser on every filter change to draw a few hundred points.
             daily_counts = get_playcount_by_day(filtered, con=con)
 
             return {
-                "top_tracks": top_tracks.to_json(orient="split"),
-                "top_artists": top_artists.to_json(orient="split"),
-                # Only the chart's ten albums: the full frame, track lists
-                # and all, ran to ~800 KB for a busy year.
-                "top_albums": top_albums.head(10).to_json(orient="split"),
-                "top_genres": top_genres.to_json(orient="split"),
+                "key": w_key,
+                # Whose plays and which year these numbers are: the status
+                # line reads them here, not from the dropdowns, which may
+                # already have moved on.
+                "user": str(user_id),
+                "year": int(selected_year),
+                "top_tracks": top_tracks.head(TOP_N).to_json(orient="split"),
+                "top_artists": top_artists.head(TOP_N).to_json(orient="split"),
+                "top_albums": top_albums.to_json(orient="split"),
                 "top_genres_sunburst": sb_rows.to_json(orient="split"),
                 "daily_counts": daily_counts.to_json(date_format="iso", orient="split"),
                 "stats_summary": summarize_listening(filtered),
@@ -214,11 +337,9 @@ def register(app: Dash, df: pd.DataFrame) -> None:
         y_ticktext = wrap_or_truncate_labels(y_vals)
         left_margin = compute_left_margin(y_ticktext)
 
-        artists = (
-            dff.get("track_artist")
-            if "track_artist" in dff.columns
-            else (dff.get("artist") if "artist" in dff.columns else pd.Series([""] * len(dff)))
-        )
+        # `artist`, not `track_artist`: the latter is the "Title - Artist"
+        # label, which made the tooltip's Artist line repeat the title.
+        artists = dff["artist"] if "artist" in dff.columns else pd.Series([""] * len(dff))
 
         series_data = [
             {
@@ -264,10 +385,9 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                     }
                 }
             },
-            "tooltip": {
-                "useHTML": True,
-                "pointFormat": "Track: {point.custom.track}<br/>Artist: {point.custom.artist}<br/>Plays: {point.y}",
-            },
+            # A registered formatter that escapes the names, and no useHTML:
+            # titles are data ("<3", or markup someone put in a tag).
+            "tooltip": {"formatter": chart_fn("topTrackTooltip")},
             "series": [
                 {
                     "name": "Plays",
@@ -338,10 +458,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                     }
                 }
             },
-            "tooltip": {
-                "useHTML": True,
-                "pointFormat": "Artist: {point.custom.artist}<br/>Unique Tracks: {point.custom.unique}<br/>Plays: {point.y}",
-            },
+            "tooltip": {"formatter": chart_fn("topArtistTooltip")},
             "series": [{"name": "Plays", "data": series_data}],
         }
 
@@ -436,50 +553,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             "plotOptions": {
                 "series": {
                     "cursor": "pointer",
-                    "point": {
-                        "events": {
-                            "click": """function() {
-                                var albumName = this.custom.album;
-                                var artist = this.custom.artist;
-                                var trackDetails = this.custom.track_details || [];
-
-                                var detailsDiv = document.getElementById('album-track-details');
-                                var titleDiv = document.getElementById('album-track-details-title');
-                                var tableDiv = document.getElementById('album-track-details-table');
-
-                                if (!detailsDiv || !titleDiv || !tableDiv) return;
-
-                                // Toggle if clicking same album
-                                if (window.__SELECTED_ALBUM === albumName && detailsDiv.style.display !== 'none') {
-                                    detailsDiv.style.display = 'none';
-                                    window.__SELECTED_ALBUM = null;
-                                    return;
-                                }
-
-                                window.__SELECTED_ALBUM = albumName;
-                                titleDiv.textContent = albumName + ' - ' + artist;
-
-                                // Build table HTML
-                                var html = '<table style="width: 100%; border-collapse: collapse; margin-top: 10px;">';
-                                html += '<thead><tr style="border-bottom: 2px solid #1DB954;">';
-                                html += '<th style="text-align: left; padding: 8px;">Track</th>';
-                                html += '<th style="text-align: right; padding: 8px;">Play Count</th>';
-                                html += '</tr></thead><tbody>';
-
-                                trackDetails.forEach(function(track, idx) {
-                                    var bgColor = idx % 2 === 0 ? 'rgba(29, 185, 84, 0.05)' : 'transparent';
-                                    html += '<tr style="background-color: ' + bgColor + ';">';
-                                    html += '<td style="padding: 8px;">' + track.track_name + '</td>';
-                                    html += '<td style="text-align: right; padding: 8px;">' + track.play_count + '</td>';
-                                    html += '</tr>';
-                                });
-
-                                html += '</tbody></table>';
-                                tableDiv.innerHTML = html;
-                                detailsDiv.style.display = 'block';
-                            }"""
-                        }
-                    },
+                    "point": {"events": {"click": chart_fn("albumTrackDetails")}},
                     "dataLabels": {
                         "enabled": True,
                         "style": {
@@ -491,10 +565,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
                     },
                 }
             },
-            "tooltip": {
-                "useHTML": True,
-                "pointFormat": "Album: {point.custom.album}<br/>Artist: {point.custom.artist}<br/>Album Score: {point.y:.1f}<br/>MQPC: {point.custom.mqpc:.1f}",
-            },
+            "tooltip": {"formatter": chart_fn("topAlbumTooltip")},
             "series": [{"name": "Album Score", "data": series_data}],
         }
 
@@ -511,35 +582,11 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             return empty_chart("No genre data for this selection")
         sb = pd.read_json(StringIO(data["top_genres_sunburst"]), orient="split")
 
-        if sb.empty:
+        if sb.empty or not {"parent", "child", "value"} <= set(sb.columns):
             return empty_chart("No genre data for this selection")
-
-        def slug(s: str) -> str:
-            return (s or "").lower().replace(" ", "-")
-
-        data_points: list[dict] = []
-        data_points.append({"id": "root", "name": "Genres"})
-        for p in sorted({str(x) for x in sb["parent"].unique()}):
-            if not p:
-                continue
-            data_points.append({"id": f"p::{slug(p)}", "parent": "root", "name": p})
-        for _, r in sb.iterrows():
-            p = str(r.get("parent", ""))
-            c = str(r.get("child", ""))
-            v = int(r.get("value", 0) or 0)
-            if not p or not c or v <= 0:
-                continue
-            point = {
-                "id": f"c::{slug(p)}::{slug(c)}",
-                "parent": f"p::{slug(p)}",
-                "name": c,
-                "value": v,
-            }
-            # get_genre_sunburst_rows renders top_artists as one string.
-            top_artists = r.get("top_artists")
-            if isinstance(top_artists, str) and top_artists:
-                point["custom"] = {"top_artists": top_artists}
-            data_points.append(point)
+        data_points = sunburst_points(sb)
+        if not data_points:
+            return empty_chart("No genre data for this selection")
         return {
             "chart": {"height": 450},
             "title": {"text": None},
@@ -547,11 +594,12 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             # No "colors" here: the clientside theme's categorical palette
             # always replaced the seven-green list this used to send.
             "tooltip": {
+                # HTML is safe here: the registered formatter escapes names.
                 "useHTML": True,
                 # "Tagged plays", not "Plays": an artist carrying three genre
                 # tags contributes a play to all three wedges, so these values
                 # sum to more than the number of plays.
-                "formatter": "function(){var ta=(this.point.custom&&this.point.custom.top_artists)?('<br/>Top Artists: '+this.point.custom.top_artists):'';return this.point.name+'<br/>Tagged plays: '+this.point.value+ta;}",
+                "formatter": chart_fn("genreSunburstTooltip"),
             },
             "series": [
                 {
@@ -627,16 +675,7 @@ def register(app: Dash, df: pd.DataFrame) -> None:
             "legend": {"enabled": False},
             "xAxis": {"type": "datetime", "title": {"text": "Date"}},
             "yAxis": {"title": {"text": "Plays of the day's most-played song"}, "min": 0},
-            "tooltip": {
-                "useHTML": True,
-                "formatter": (
-                    "function(){var c=this.point.custom||{};"
-                    "return '<b>'+Highcharts.dateFormat('%Y-%m-%d', this.x)+'</b>'"
-                    "+'<br/>Top song plays: '+this.y"
-                    "+'<br/>Top song(s): '+(c.top_songs||'No plays')"
-                    "+'<br/>All plays that day: '+(c.total||0);}"
-                ),
-            },
+            "tooltip": {"useHTML": True, "formatter": chart_fn("dailyTopSongTooltip")},
             "plotOptions": {
                 "line": {"lineWidth": 1.5, "marker": {"enabled": False, "radius": 2}},
             },

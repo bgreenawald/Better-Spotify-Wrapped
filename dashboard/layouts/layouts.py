@@ -12,7 +12,39 @@ from dashboard.components.filters import (
     create_wrapped_filters_section,
     info_label,
 )
-from dashboard.components.graphs import create_graphs_section_tab_one
+from dashboard.components.graphs import (
+    LOADING_OVERLAY_STYLE,
+    chart_loading,
+    create_graphs_section_tab_one,
+)
+
+
+def _data_loading(children: list, targets: dict[str, str]) -> Component:
+    """Dim a tab's content and show a spinner while its data store is computed.
+
+    The slow step on every tab is the DuckDB query that fills the tab's data
+    store, not the chart callbacks that read it. `dcc.Loading` only reacts to
+    components *inside* it, so the store is placed in `children` and named in
+    `targets`; the charts' own loaders stay responsible for their options.
+
+    Args:
+        children: The store(s) and the content they feed.
+        targets: `{component id: prop}` whose updates show the spinner.
+
+    Returns:
+        The loader. Its spinner is fixed mid-viewport (`.tab-loader`), since
+        the content it covers is usually taller than the window.
+    """
+    return dcc.Loading(
+        children=children,
+        target_components=targets,
+        # A cached result returns at once; do not flash for it.
+        delay_show=200,
+        overlay_style=LOADING_OVERLAY_STYLE,
+        custom_spinner=html.Div(
+            className="tab-loader", role="status", **{"aria-label": "Loading data"}
+        ),
+    )
 
 
 def _create_user_selector(df: pd.DataFrame) -> Component:
@@ -20,7 +52,7 @@ def _create_user_selector(df: pd.DataFrame) -> Component:
     default_user = users[0] if users else None
     return html.Div(
         [
-            html.Label("User", className="filter-label"),
+            html.Label("User", htmlFor="user-id-dropdown", className="filter-label"),
             dcc.Dropdown(
                 id="user-id-dropdown",
                 options=[{"label": u, "value": u} for u in users],
@@ -41,7 +73,11 @@ def _create_social_user_selector(df: pd.DataFrame) -> Component:
     users = sorted(df.get("user_id", pd.Series(dtype=str)).dropna().unique())
     return html.Div(
         [
-            html.Label("Select Users (2–3)", className="filter-label"),
+            html.Label(
+                "Select Users (2–3)",
+                htmlFor="social-users-dropdown",
+                className="filter-label",
+            ),
             dcc.Dropdown(
                 id="social-users-dropdown",
                 options=[{"label": u, "value": u} for u in users],
@@ -60,8 +96,8 @@ def _create_social_user_selector(df: pd.DataFrame) -> Component:
 def create_layout(df: pd.DataFrame) -> Component:
     """Generate the main dashboard layout.
 
-    The layout includes a header, a global settings panel, and two tabs:
-    Wrapped and Trends.
+    The layout includes a header, a global settings panel, the active-filter
+    bar, and three tabs: Wrapped, Trends and Social.
 
     Args:
         df (pd.DataFrame): User listening history DataFrame.
@@ -127,7 +163,11 @@ def create_layout(df: pd.DataFrame) -> Component:
                                                     ),
                                                     n_clicks=0,
                                                     **{
+                                                        # Both kept in step with
+                                                        # the panel by a clientside
+                                                        # callback (shell.py).
                                                         "aria-label": "Show global filters",
+                                                        "aria-expanded": "false",
                                                         "aria-controls": "collapse",
                                                     },
                                                 ),
@@ -209,46 +249,43 @@ def create_tab_one_layout(df: pd.DataFrame) -> Component:
                 create_wrapped_filters_section(df),
                 className="card",
             ),
-            # Graphs section (each graph handles its own loading state)
-            create_graphs_section_tab_one(),
-            # Detailed statistics
-            html.Div(
+            # Everything fed by tab-1-data, with the store itself, so the
+            # spinner shows while the query behind it runs.
+            _data_loading(
                 [
-                    html.H3(
-                        "Detailed Statistics",
-                        className="card-title",
+                    dcc.Store(id="tab-1-data"),
+                    # Each graph also has its own loader for its options.
+                    create_graphs_section_tab_one(),
+                    # Detailed statistics
+                    html.Div(
+                        [
+                            html.H3(
+                                "Detailed Statistics",
+                                className="card-title",
+                            ),
+                            html.Div(id="detailed-stats"),
+                        ],
+                        className="card",
                     ),
-                    html.Div(id="detailed-stats"),
+                    # Most-played song per day (a Highcharts line chart; the
+                    # ids keep their original "heatmap" name).
+                    html.Div(
+                        [
+                            html.H3(
+                                "Daily Song Plays Over Time",
+                                className="card-title",
+                            ),
+                            chart_loading(
+                                "daily-song-heatmap-options",
+                                "daily-song-heatmap-container",
+                                420,
+                            ),
+                        ],
+                        className="card",
+                    ),
                 ],
-                className="card",
+                {"tab-1-data": "data"},
             ),
-            # Daily song heatmap (Highcharts)
-            dcc.Loading(
-                children=html.Div(
-                    [
-                        html.H3(
-                            "Daily Song Plays Over Time",
-                            className="card-title",
-                        ),
-                        dcc.Store(id="daily-song-heatmap-options"),
-                        html.Div(
-                            id="daily-song-heatmap-container",
-                            className="card",
-                            children=html.Div(id="daily-song-heatmap-container-root"),
-                            style={"minHeight": "420px"},
-                        ),
-                    ],
-                    className="card",
-                ),
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                delay_show=0,
-                type="default",
-            ),
-            # Store precomputed Wrapped tab data
-            dcc.Store(id="tab-1-data"),
         ],
         className="container",
     )
@@ -297,18 +334,13 @@ def create_tab_two_layout(
                 ],
                 className="card",
             ),
-            # Tab-2 content with outer loader to avoid blank flash on mount
-            dcc.Loading(
-                children=html.Div(id="tab-2-content"),
-                delay_show=0,
-                overlay_style={
-                    "visibility": "visible",
-                    "backgroundColor": "rgba(0,0,0,0.15)",
-                },
-                type="default",
+            # The selected chart's section and the store its data comes from.
+            # The spinner shows while either is being produced; the section's
+            # own loaders cover its chart and table.
+            _data_loading(
+                [dcc.Store(id="tab-2-data"), html.Div(id="tab-2-content")],
+                {"tab-2-data": "data", "tab-2-content": "children"},
             ),
-            # Store intermediate tab-2 data
-            dcc.Store(id="tab-2-data"),
             # Store cached genre options to avoid recompute
             dcc.Store(id="genre-options-store"),
             # Store for genre hide-level0 toggle (to avoid referencing
@@ -336,7 +368,9 @@ def create_tab_social_layout(df: pd.DataFrame) -> Component:
                             create_social_date_range_filter(df),
                             html.Div(
                                 [
-                                    html.Label("Mode", className="filter-label"),
+                                    html.Label(
+                                        "Mode", htmlFor="social-mode", className="filter-label"
+                                    ),
                                     dcc.RadioItems(
                                         id="social-mode",
                                         options=[
@@ -388,26 +422,27 @@ def create_tab_social_layout(df: pd.DataFrame) -> Component:
             html.Div(
                 [
                     html.H3("Comparison", className="card-title"),
-                    dcc.Store(id="social-venn-options"),
+                    # social-data (the slow comparison query) and the Venn
+                    # options built from it both sit inside the loader, so it
+                    # spins for either.
                     dcc.Loading(
-                        children=html.Div(
-                            id="social-venn-container",
-                            children=html.Div(id="social-venn-container-root"),
-                            style={"minHeight": "360px"},
-                        ),
-                        delay_show=0,
-                        overlay_style={
-                            "visibility": "visible",
-                            "backgroundColor": "rgba(0,0,0,0.15)",
-                        },
+                        children=[
+                            dcc.Store(id="social-data"),
+                            dcc.Store(id="social-venn-options"),
+                            html.Div(
+                                id="social-venn-container",
+                                children=html.Div(id="social-venn-container-root"),
+                                style={"minHeight": "360px"},
+                            ),
+                        ],
+                        delay_show=150,
+                        overlay_style=LOADING_OVERLAY_STYLE,
                         type="default",
                     ),
                     html.Div(id="social-region-lists"),
                 ],
                 className="card",
             ),
-            # Store for computed social data
-            dcc.Store(id="social-data"),
             # Store for selected region (to filter lists)
             dcc.Store(id="social-selected-region"),
         ],

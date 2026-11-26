@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import zlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -15,20 +17,24 @@ from src.api.cache import ApiCache, iter_cached
 
 
 @pytest.fixture
-def collector(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SpotifyDataCollector:
+def collector(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SpotifyDataCollector]:
     """A collector with a temp cache dir and no real Spotify client."""
     monkeypatch.setenv("SPOTIFY_CLIENT_ID", "test-id")
     monkeypatch.setenv("SPOTIFY_CLIENT_SECRET", "test-secret")
     monkeypatch.delenv("DATA_DIR", raising=False)
+    # No test here may really sleep: retries and backoff once cost this file 12s.
+    slept: list[float] = []
+    monkeypatch.setattr("src.api.api.sleep", slept.append)
     c = SpotifyDataCollector(cache_dir=tmp_path / "cache", rate_limit_delay=0.0)
     # No test here should reach the network.
-    c.spotify_client = None  # type: ignore[assignment]
-    return c
+    monkeypatch.setattr(c, "_build_client", lambda: object())
+    yield c
+    c.close()
 
 
 def test_constructor_does_not_require_data_dir(collector: SpotifyDataCollector) -> None:
-    """DB-only commands must not fail on an unset DATA_DIR."""
-    assert collector.data_dir is None
+    """DB-only commands must not fail on an unset DATA_DIR (it is not read at all)."""
+    assert not hasattr(collector, "data_dir")
 
 
 def test_null_item_does_not_discard_good_items(collector: SpotifyDataCollector) -> None:
@@ -136,6 +142,9 @@ def test_batch_is_bisected_on_400(collector: SpotifyDataCollector) -> None:
     # The good IDs survive even though one ID poisons any batch containing it.
     assert sorted(i["id"] for i in items) == ["g1", "g2", "g3"]
     assert len(attempted) > 1, "expected the batch to be bisected"
+    # Only the ID rejected on its own is recorded as dead.
+    assert collector._get_dead_ids("tracks") == {"bad"}
+    assert collector.failed_ids == {}
 
 
 def test_retry_after_is_bounded(collector: SpotifyDataCollector) -> None:
@@ -177,6 +186,27 @@ def test_total_batch_failure_raises_instead_of_returning_empty(
         collector._fetch_cached("tracks", ["t1", "t2"], 50, api_fn)
 
 
+def test_total_fetch_failure_still_returns_cached_items(
+    collector: SpotifyDataCollector, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Bad credentials must not withhold what is already in the cache.
+
+    A handful of uncached ids used to abort the run, discarding every cached
+    item requested alongside them. The failure is still logged as an error.
+    """
+    collector._save_cache("tracks", [{"id": "cached1", "name": "A"}])
+
+    def api_fn(_batch: list[str]) -> list[Any]:
+        raise RuntimeError("invalid_client")
+
+    items = collector._fetch_cached("tracks", ["cached1", "new1"], 50, api_fn)
+
+    assert [i["id"] for i in items] == ["cached1"]
+    assert "new1" not in collector._get_dead_ids("tracks")
+    assert any("continuing with the 1 item(s)" in r.getMessage() for r in caplog.records)
+    assert collector.failed_ids == {"tracks": ["new1"]}
+
+
 def test_partial_batch_failure_still_returns_what_succeeded(
     collector: SpotifyDataCollector,
 ) -> None:
@@ -193,3 +223,60 @@ def test_partial_batch_failure_still_returns_what_succeeded(
     items = collector._fetch_cached("tracks", ["good1", "boom", "good2"], 1, api_fn)
 
     assert sorted(i["id"] for i in items) == ["good1", "good2"]
+    # The 5xx was retried, then recorded as a failure -- never as dead.
+    assert calls.count(["boom"]) == 3
+    assert collector.failed_ids == {"tracks": ["boom"]}
+    assert collector._get_dead_ids("tracks") == set()
+
+
+def test_put_many_clears_a_stale_dead_row(tmp_path: Path) -> None:
+    """An ID that now resolves must not stay in the negative cache."""
+    with ApiCache(tmp_path) as cache:
+        cache.mark_dead("tracks", ["t1", "t2"])
+        cache.put_many("tracks", [{"id": "t1"}])
+        assert cache.dead_ids("tracks") == {"t2"}
+        # And the reverse: an ID with a cached item is never marked dead.
+        cache.mark_dead("tracks", ["t1"])
+        assert cache.dead_ids("tracks") == {"t2"}
+
+
+def test_cached_item_wins_over_a_stale_dead_marker(collector: SpotifyDataCollector) -> None:
+    """A dead row written by an older version must not hide a cached item."""
+    collector._save_cache("tracks", [{"id": "t1"}])
+    with sqlite3.connect(collector.cache.path) as raw:
+        raw.execute("INSERT INTO dead (category, id) VALUES ('tracks', 't1')")
+
+    def api_fn(_batch: list[str]) -> list[Any]:
+        raise AssertionError("a cached id must not be requested")
+
+    assert collector._fetch_cached("tracks", ["t1"], 50, api_fn) == [{"id": "t1"}]
+
+
+@pytest.mark.parametrize("payload", ["null", "[1, 2]", '"text"', "7"])
+def test_non_object_payload_is_a_miss(tmp_path: Path, payload: str) -> None:
+    """Valid JSON that is not an object is discarded, not handed to `.get()` callers."""
+    with ApiCache(tmp_path) as cache:
+        cache.put_many("artists", [{"id": "a1"}, {"id": "a2"}])
+        with sqlite3.connect(cache.path) as raw:
+            raw.execute(
+                "UPDATE items SET payload = ? WHERE id = 'a1'", (zlib.compress(payload.encode()),)
+            )
+        assert [i["id"] for i in cache.iter_items("artists")] == ["a2"]
+        assert cache.get("artists", "a1") is None
+        assert cache.ids("artists") == {"a2"}  # deleted, so it is refetched
+
+
+def test_legacy_import_is_not_repeated_by_a_second_process(tmp_path: Path) -> None:
+    """Two caches opened before either imported must import only once.
+
+    Each instance's in-memory view said "not imported", so the slower one
+    re-read every legacy file after the faster one had finished.
+    """
+    tracks = tmp_path / "tracks"
+    tracks.mkdir()
+    (tracks / "t1.json").write_text(json.dumps({"id": "t1"}), encoding="utf-8")
+
+    with ApiCache(tmp_path) as first, ApiCache(tmp_path) as second:
+        assert first.ids("tracks") == {"t1"}
+        (tracks / "t2.json").write_text(json.dumps({"id": "t2"}), encoding="utf-8")
+        assert second.ids("tracks") == {"t1"}

@@ -96,7 +96,8 @@ def test_unknown_user_falls_back_to_all_data(date_app: Dash) -> None:
         # Calendar years: the same day N years earlier. These spans cross
         # 29 February, where the old N * 365 days landed a day (or two) late.
         ("2y", datetime(2022, 11, 20)),
-        ("5y", datetime(2019, 11, 20)),
+        # Five years back is before the first play (2020-03-05): clamped to it.
+        ("5y", datetime(2020, 3, 5)),
         ("ytd", datetime(2024, 1, 1)),
         ("all", datetime(2020, 3, 5)),
     ],
@@ -303,7 +304,7 @@ def test_wrapped_tab_handles_a_year_with_no_plays() -> None:
 
     Reachable two ways: the year dropdown lists every user's years, not just
     the selected user's, and the exclusions can empty a year that does have
-    plays (Ben's only 2011 plays fall on New Year's Eve, so "Exclude December"
+    plays (Bob's only 2011 plays fall on New Year's Eve, so "Exclude December"
     leaves nothing). It should produce an empty, zeroed summary instead.
     """
     app = Dash(__name__)
@@ -339,11 +340,11 @@ def year_options():
     """The user -> year-dropdown callback over three users' bounds.
 
     Mirrors the startup bounds frame: rows per (user, year), in local time.
-    Erin's history starts in 2011, before anyone else's.
+    Alice's history starts in 2011, before anyone else's.
     """
     bounds = pd.DataFrame(
         {
-            "user_id": ["erin", "erin", "erin", "ben", "ben", "ben"],
+            "user_id": ["alice", "alice", "alice", "bob", "bob", "bob"],
             "ts": pd.to_datetime(
                 [
                     "2011-03-01",
@@ -368,9 +369,9 @@ def _years(options: list[dict]) -> list[int]:
 
 def test_years_are_only_the_selected_users(year_options) -> None:
     """Listing every user's years offered ones this user has no plays in."""
-    options, _ = year_options("ben", 2025)
+    options, _ = year_options("bob", 2025)
     assert _years(options) == [2011, 2012, 2025]
-    options, _ = year_options("erin", 2025)
+    options, _ = year_options("alice", 2025)
     assert _years(options) == [2011, 2012, 2025]
 
 
@@ -378,7 +379,7 @@ def test_years_with_no_plays_are_not_offered() -> None:
     """A user with a gap in their history does not get the gap year."""
     bounds = pd.DataFrame(
         {
-            "user_id": ["margo", "margo", "erin"],
+            "user_id": ["carol", "carol", "alice"],
             "ts": pd.to_datetime(["2013-02-01", "2015-02-01", "2014-06-01"]),
         }
     )
@@ -386,12 +387,12 @@ def test_years_with_no_plays_are_not_offered() -> None:
     wrapped.register(app, bounds)
     update = _callback(app, "update_year_options", output_prefix="year-dropdown.options")
 
-    options, _ = update("margo", 2013)
+    options, _ = update("carol", 2013)
     assert _years(options) == [2013, 2015]
 
 
 def test_a_valid_year_is_kept_across_a_user_switch(year_options) -> None:
-    _, value = year_options("ben", 2012)
+    _, value = year_options("bob", 2012)
     assert value == 2012
 
 
@@ -399,7 +400,7 @@ def test_an_invalid_year_moves_to_the_users_latest() -> None:
     """Switching to a user without the chosen year lands on their newest one."""
     bounds = pd.DataFrame(
         {
-            "user_id": ["erin", "margo", "margo"],
+            "user_id": ["alice", "carol", "carol"],
             "ts": pd.to_datetime(["2011-03-01", "2013-02-01", "2016-02-01"]),
         }
     )
@@ -407,13 +408,13 @@ def test_an_invalid_year_moves_to_the_users_latest() -> None:
     wrapped.register(app, bounds)
     update = _callback(app, "update_year_options", output_prefix="year-dropdown.options")
 
-    options, value = update("margo", 2011)
+    options, value = update("carol", 2011)
     assert _years(options) == [2013, 2016]
     assert value == 2016
 
 
 def test_a_missing_year_selects_the_latest(year_options) -> None:
-    _, value = year_options("ben", None)
+    _, value = year_options("bob", None)
     assert value == 2025
 
 
@@ -431,5 +432,42 @@ def test_an_unknown_user_gets_no_years(year_options) -> None:
 
 
 def test_year_labels_are_strings(year_options) -> None:
-    options, _ = year_options("ben", 2025)
+    options, _ = year_options("bob", 2025)
     assert options[0] == {"label": "2011", "value": 2011}
+
+
+# --------------------------------------------------------------------------
+# Chart functions are named, never sent as source
+# --------------------------------------------------------------------------
+
+
+def test_no_javascript_source_is_sent_or_evaluated() -> None:
+    """Chart options name registered functions; nothing is revived from strings.
+
+    The renderer used to run `new Function` on any option string that looked
+    like a function, and options include track and artist names.
+    """
+    import re
+    from pathlib import Path
+
+    dashboard = Path(__file__).resolve().parents[1] / "dashboard"
+    renderer = (dashboard / "assets" / "highcharts_renderer.js").read_text(encoding="utf-8")
+    # Comments explain what was removed; only the code matters here.
+    renderer = re.sub(r"//[^\n]*", "", renderer)
+    callbacks = "\n".join(
+        p.read_text(encoding="utf-8") for p in sorted((dashboard / "callbacks").glob("*.py"))
+    )
+
+    assert "new Function" not in renderer
+    assert not re.search(r"\beval\s*\(", renderer)
+    assert "innerHTML" not in renderer
+    # A quoted string starting with a function on the same line. (shell.py's
+    # clientside callback is a module-level source block, which Dash registers
+    # itself; it is never part of chart options.)
+    assert not re.search(r"""["'][ \t]*\(?function\s*\(""", callbacks)
+
+    used = set(re.findall(r"""chart_fn\(\s*["'](\w+)["']""", callbacks))
+    registry = renderer[renderer.index("var CHART_FUNCTIONS = {") :]
+    registered = set(re.findall(r"^  (\w+): function", registry, flags=re.MULTILINE))
+    assert used, "expected at least one chart_fn() call"
+    assert used <= registered, f"not in CHART_FUNCTIONS: {sorted(used - registered)}"

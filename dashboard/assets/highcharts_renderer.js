@@ -2,75 +2,90 @@
 
 window.dash_clientside = window.dash_clientside || {};
 window.dash_clientside.highcharts = (function () {
-  // Use local files from assets folder to avoid CDN blocking issues
-  // Dash serves files from the assets folder at the root path
+  // Highcharts and its modules are normal Dash assets: Dash serves every .js
+  // file in assets/ as a <script> tag, in alphabetical order (highcharts.js,
+  // this file, sunburst.js, venn.js), all before the first clientside callback
+  // runs. So by the time anything here is called, window.Highcharts is
+  // normally defined and nothing needs loading.
+  //
+  // This file used to inject the same scripts again on first use, which
+  // defined Highcharts twice (Highcharts error #16). The injection below is
+  // now only a fallback for a page where the tags are missing (for example
+  // assets_ignore excluding them), and it loads only what is absent.
   var HC_URL = '/assets/highcharts.js';
-  var MODULE_URLS = [
-    '/assets/sunburst.js',
-    '/assets/treemap.js',
-    '/assets/venn.js'
-    // Note: accessibility module is optional
+  var MODULES = [
+    // sunburst.js bundles the treemap series it extends; there is no
+    // separate treemap.js.
+    { url: '/assets/sunburst.js', seriesType: 'sunburst' },
+    { url: '/assets/venn.js', seriesType: 'venn' }
   ];
+  var LOAD_TIMEOUT_MS = 10000;
   var loading = false;
-  var loaded = false;
   var queue = [];
   var chartRegistry = {};
 
   function loadScript(src, cb) {
+    var done = false;
+    function finish(err) {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      cb(err);
+    }
     var s = document.createElement('script');
     s.src = src;
-    s.async = true;
-    // No need for crossOrigin for local files
-    s.onload = function() { cb(null); };
-    s.onerror = function(err) {
-      console.warn('Failed to load Highcharts script (may be optional):', src);
-      cb(err);
-    };
+    s.async = false;
+    s.onload = function () { finish(null); };
+    s.onerror = function () { finish(new Error('Failed to load ' + src)); };
+    var timer = window.setTimeout(function () {
+      finish(new Error('Timed out loading ' + src));
+    }, LOAD_TIMEOUT_MS);
     document.head.appendChild(s);
   }
 
+  function highchartsReady() {
+    return !!(window.Highcharts && typeof window.Highcharts.chart === 'function');
+  }
+
+  // Run or drop everything waiting on the fallback load. Either way the queue
+  // is emptied: a failed load used to leave its callbacks queued forever.
+  function drainQueue(err) {
+    var waiting = queue.slice();
+    queue.length = 0;
+    loading = false;
+    if (err) {
+      console.error(
+        'Highcharts could not be loaded; ' + waiting.length + ' chart(s) not rendered.', err
+      );
+      return;
+    }
+    waiting.forEach(function (f) {
+      try { f(); } catch (e) { console.error('Error in Highcharts callback:', e); }
+    });
+  }
+
   function ensureHighchartsLoaded(cb) {
-    if (window.Highcharts && loaded) { cb(); return; }
+    if (highchartsReady()) { cb(); return; }
     queue.push(cb);
     if (loading) return;
     loading = true;
     loadScript(HC_URL, function (err) {
-      if (err) {
-        console.error('Failed to load Highcharts core library. Charts will not render.');
-        loading = false;
+      if (err || !highchartsReady()) {
+        drainQueue(err || new Error('highcharts.js loaded but did not define Highcharts'));
         return;
       }
-      // Wait for Highcharts to be fully initialized before loading modules
-      // Modules need Highcharts to be available in the global scope
-      function waitForHighcharts(callback, attempts) {
-        attempts = attempts || 0;
-        if (window.Highcharts && typeof window.Highcharts.chart === 'function') {
-          callback();
-        } else if (attempts < 50) {
-          // Wait up to 1 second (50 * 20ms) for Highcharts to initialize
-          setTimeout(function() { waitForHighcharts(callback, attempts + 1); }, 20);
-        } else {
-          console.error('Highcharts library loaded but not fully initialized after timeout.');
-          loading = false;
-        }
-      }
-      waitForHighcharts(function() {
-        function loadNext(i) {
-          if (i >= MODULE_URLS.length) {
-            loaded = true;
-            loading = false;
-            var q = queue.slice(); queue.length = 0;
-            q.forEach(function (f) { try { f(); } catch (e) { console.error('Error in Highcharts callback:', e); } });
-            return;
-          }
-          // Load modules - failures are non-fatal as some modules are optional
-          loadScript(MODULE_URLS[i], function(moduleErr) {
-            // Continue loading other modules even if one fails
-            loadNext(i+1);
-          });
-        }
-        loadNext(0);
+      var missing = MODULES.filter(function (m) {
+        return !(window.Highcharts.seriesTypes && window.Highcharts.seriesTypes[m.seriesType]);
       });
+      function loadNext(i) {
+        if (i >= missing.length) { drainQueue(null); return; }
+        loadScript(missing[i].url, function (moduleErr) {
+          // A missing module only breaks the chart type it provides.
+          if (moduleErr) console.warn(moduleErr.message);
+          loadNext(i + 1);
+        });
+      }
+      loadNext(0);
     });
   }
 
@@ -140,7 +155,11 @@ window.dash_clientside.highcharts = (function () {
     // one, so a colour baked into the server payload would otherwise survive a
     // theme switch and leave a white chart in dark mode.
     currentThemeOptions = opts;
-    try { window.Highcharts.setOptions(opts); } catch (e) {}
+    try {
+      window.Highcharts.setOptions(opts);
+    } catch (e) {
+      console.warn('Could not apply chart theme:', e);
+    }
   }
 
   // Dash patterns cycled across line series, so the chart does not rely on
@@ -162,19 +181,43 @@ window.dash_clientside.highcharts = (function () {
   // The Highcharts accessibility module is not vendored, so give the
   // container an accessible name at least. Without this a chart is an
   // unlabelled <div> to a screen reader.
-  function describeForScreenReaders(targetId, options) {
+  //
+  // The name comes from, in order: `accessibility.description` in the options
+  // (a callback that knows what it drew can say so), then the heading of the
+  // card the chart sits in. `title.text` is not the name: every chart sends
+  // `title: {text: null}` except the empty state, whose title is its message
+  // ("No plays match..."), so that is appended as the description.
+  function chartLabel(el, options) {
+    var described = options.accessibility && options.accessibility.description;
+    if (described) return String(described);
+    var card = el.closest ? el.closest('.card') : null;
+    var heading = card ? card.querySelector('.card-title') : null;
+    return heading ? (heading.textContent || '').trim() : '';
+  }
+
+  function describeForScreenReaders(el, options) {
     try {
-      var el = document.getElementById(targetId);
-      if (!el) return;
-      var title = (options.title && options.title.text) || '';
-      var count = Array.isArray(options.series) ? options.series.length : 0;
-      var kind = (options.chart && options.chart.type) || 'chart';
+      var series = Array.isArray(options.series) ? options.series : [];
+      var kind = (options.chart && options.chart.type)
+        || (series[0] && series[0].type) || 'chart';
+      var parts = [];
+      var label = chartLabel(el, options);
+      if (label) parts.push(label);
+      var message = options.title && options.title.text;
+      if (message) parts.push(String(message));
+      if (series.length) {
+        var points = series.reduce(function (n, s) {
+          return n + (s && Array.isArray(s.data) ? s.data.length : 0);
+        }, 0);
+        parts.push(
+          kind + ' chart, ' + series.length + ' series, ' + points + ' data points'
+        );
+      }
       el.setAttribute('role', 'img');
-      el.setAttribute(
-        'aria-label',
-        (title ? title + '. ' : '') + kind + ' with ' + count + ' data series.'
-      );
-    } catch (e) {}
+      el.setAttribute('aria-label', parts.join('. ') + '.');
+    } catch (e) {
+      console.warn('Could not label chart for screen readers:', e);
+    }
   }
 
   function destroyChart(containerId) {
@@ -205,31 +248,58 @@ window.dash_clientside.highcharts = (function () {
     return options;
   }
 
-  function renderChart(containerId, options) {
-    if (!window.Highcharts || !options || !containerId) return;
+  // UI that belongs to one set of chart options and is stale once they
+  // change. Top Albums lists the clicked album's tracks under the chart; after
+  // a filter change that album may be gone or have different counts, so the
+  // panel is closed. A re-render with the same options (theme switch, tab
+  // switch) leaves it open.
+  var lastOptionsJson = {};
+
+  function resetDependentUi(targetId, options) {
+    if (targetId.indexOf('top-albums-container') !== 0) return;
+    var signature = options ? JSON.stringify(options) : '';
+    if (lastOptionsJson[targetId] === signature) return;
+    lastOptionsJson[targetId] = signature;
+    window.__SELECTED_ALBUM = null;
+    var details = document.getElementById('album-track-details');
+    if (details) details.style.display = 'none';
+  }
+
+  // Draw `options` into a container, replacing whatever chart was there.
+  // `prepare`, if given, adjusts the cloned options before the theme is merged.
+  function renderChart(containerId, options, prepare) {
+    if (!containerId) return;
     var rootId = containerId + '-root';
     var el = document.getElementById(rootId) || document.getElementById(containerId);
     if (!el) return;
     var targetId = el.id;
+    // Destroy first, whatever comes next: with no options there is nothing to
+    // show, and leaving the previous chart up made stale data look current.
     destroyChart(targetId);
+    resetDependentUi(targetId, options);
+    if (!options) {
+      el.removeAttribute('aria-label');
+      return;
+    }
+    if (!window.Highcharts) return;
     try {
-      // Enable function revival for tooltip formatters and other callbacks
-      // This is safe because the options come from the server, not user input
-      var wasEnabled = window.BSW_ENABLE_EVAL;
-      window.BSW_ENABLE_EVAL = true;
-      // Revive any function-like strings in options (e.g., tooltip.formatter)
-      options = reviveFunctions(options);
-      window.BSW_ENABLE_EVAL = wasEnabled;
+      // `options` is Dash's own copy of the store's data. Resolving chart
+      // functions and merging the theme both write to the object, so work on
+      // a clone. It arrived as JSON, so a JSON round trip copies all of it.
+      options = JSON.parse(JSON.stringify(options));
+      // Swap {"__chartFn": name} markers for the registered functions.
+      options = resolveChartFunctions(options);
+      if (prepare) prepare(options);
       // Theme wins over whatever the server baked in.
       if (currentThemeOptions && Highcharts.merge) {
         options = Highcharts.merge(options, currentThemeOptions);
       }
       applyLineDashStyles(options);
       addResponsiveRules(options);
-      describeForScreenReaders(targetId, options);
+      describeForScreenReaders(el, options);
       chartRegistry[targetId] = Highcharts.chart(targetId, options);
     } catch (e) {
-      console.error('Error rendering chart:', e);
+      console.error('Error rendering chart "' + targetId + '":', e);
     }
   }
 
@@ -242,11 +312,36 @@ window.dash_clientside.highcharts = (function () {
     var themeData = args[0];
     var options = args[1];
     var containerId = args[args.length - 1];
+    // No fallback container: drawing into a guessed one put the chart in the
+    // wrong card.
+    if (!containerId) return noUpd();
     ensureHighchartsLoaded(function () {
       applyTheme(themeData);
-      renderChart(containerId || 'top-tracks-container', options);
+      renderChart(containerId, options);
     });
     return noUpd();
+  }
+
+  // The Venn diagram goes through the same path as every other chart (theme
+  // merge, responsive rules, screen-reader label, error logging); it only adds
+  // its chart type and the click that selects a region.
+  function prepareVenn(options) {
+    options.chart = options.chart || {};
+    options.chart.type = 'venn';
+    options.plotOptions = options.plotOptions || {};
+    options.plotOptions.series = options.plotOptions.series || {};
+    options.plotOptions.series.point = options.plotOptions.series.point || {};
+    options.plotOptions.series.point.events = options.plotOptions.series.point.events || {};
+    options.plotOptions.series.point.events.click = function () {
+      // set_props writes the store directly; no polling interval is involved.
+      var key = (this && this.name_key) ? this.name_key
+              : (this && this.name ? this.name : null);
+      try {
+        window.dash_clientside.set_props('social-selected-region', { data: key });
+      } catch (e) {
+        console.error('Could not select Venn region:', e);
+      }
+    };
   }
 
   function render_venn(/* themeData, options, ...rest, containerId */) {
@@ -254,42 +349,10 @@ window.dash_clientside.highcharts = (function () {
     var themeData = args[0];
     var options = args[1];
     var containerId = args[args.length - 1];
+    if (!containerId) return noUpd();
     ensureHighchartsLoaded(function () {
       applyTheme(themeData);
-      if (!options) return;
-      var rootId = containerId + '-root';
-      var el = document.getElementById(rootId) || document.getElementById(containerId);
-      if (!el) return;
-      destroyChart(el.id);
-      try {
-        options = JSON.parse(JSON.stringify(options));
-        // Enable function revival for tooltip formatters
-        var wasEnabled = window.BSW_ENABLE_EVAL;
-        window.BSW_ENABLE_EVAL = true;
-        // Ensure any function-like strings are revived before rendering
-        options = reviveFunctions(options);
-        window.BSW_ENABLE_EVAL = wasEnabled;
-        options.chart = options.chart || {}; options.chart.type = 'venn';
-        options.plotOptions = options.plotOptions || {};
-        options.plotOptions.series = options.plotOptions.series || {};
-        options.plotOptions.series.point = options.plotOptions.series.point || {};
-        options.plotOptions.series.point.events = options.plotOptions.series.point.events || {};
-        options.plotOptions.series.point.events.click = function () {
-          // set_props writes the store directly. This used to stash the value
-          // on window and let a dcc.Interval poll for it every 600ms, forever,
-          // including while the user was on another tab.
-          try {
-            var key = (this && this.name_key) ? this.name_key
-                    : (this && this.name ? this.name : null);
-            if (window.dash_clientside && window.dash_clientside.set_props) {
-              window.dash_clientside.set_props('social-selected-region', { data: key });
-            } else {
-              window.__SOCIAL_SELECTED_REGION = key;  // pre-2.17 fallback
-            }
-          } catch (ex) {}
-        };
-        chartRegistry[el.id] = Highcharts.chart(el.id, options);
-      } catch (e) {}
+      renderChart(containerId, options, prepareVenn);
     });
     return noUpd();
   }
@@ -300,51 +363,208 @@ window.dash_clientside.highcharts = (function () {
   };
 })();
 
-// --- Utility: revive function-like strings in an options object -------------
-// Converts values like "function(){...}" or "() => {...}" into actual functions.
-// SECURITY NOTE: Function revival using eval/Function is disabled by default due to XSS risks.
-// Set window.BSW_ENABLE_EVAL = true to explicitly opt-in to function revival.
-// LONG-TERM RECOMMENDATION: Replace stringified functions with IDs mapped to a safe
-// client-side registry to avoid XSS vulnerabilities entirely.
-function reviveFunctions(obj) {
+// --- Chart functions --------------------------------------------------------
+// Highcharts options travel from the server as JSON, which cannot carry
+// functions. The server therefore names one: {"__chartFn": "albumTrackDetails"}
+// in place of a tooltip formatter or click handler, and the renderer swaps the
+// marker for the function registered under that name below.
+//
+// This replaces a blanket "revive" pass that ran `new Function` on every
+// string in the options that looked like a function. Chart options contain
+// track, album and artist names, so a name beginning with "(function" was
+// executed as code. Nothing from the options is evaluated now: data can at
+// most name a function that already exists here.
+var CHART_FN_KEY = '__chartFn';
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Tooltip formatters below work both as `tooltip.formatter` (Highcharts calls
+// it with `this.point`) and as `tooltip.pointFormatter` (`this` is the point).
+function tooltipPoint(context) {
+  return (context && context.point) || context || {};
+}
+
+function pointCustom(point) {
+  return point.custom || (point.options && point.options.custom) || {};
+}
+
+// A number for display: `digits` fixed decimals, or as-is when `digits` is
+// undefined. Anything that is not a finite number becomes `fallback`.
+function formatNumber(value, digits, fallback) {
+  var n = typeof value === 'number' ? value : parseFloat(value);
+  if (!isFinite(n)) return fallback === undefined ? '' : fallback;
+  return digits === undefined ? String(n) : n.toFixed(digits);
+}
+
+// "Label: value" lines joined with <br/>. Values are escaped here, so callers
+// pass raw strings; a line whose value is empty is left out.
+function tooltipLines(lines) {
+  return lines
+    .filter(function (line) { return line[1] !== '' && line[1] != null; })
+    .map(function (line) { return line[0] + ': ' + escapeHtml(line[1]); })
+    .join('<br/>');
+}
+
+var CHART_FUNCTIONS = {
+  // Top Albums: clicking a bar lists that album's tracks under the chart.
+  albumTrackDetails: function () {
+    var custom = this.custom || {};
+    var albumName = custom.album;
+    var trackDetails = custom.track_details || [];
+
+    var detailsDiv = document.getElementById('album-track-details');
+    var titleDiv = document.getElementById('album-track-details-title');
+    var tableDiv = document.getElementById('album-track-details-table');
+    if (!detailsDiv || !titleDiv || !tableDiv) return;
+
+    // Toggle if clicking the same album
+    if (window.__SELECTED_ALBUM === albumName && detailsDiv.style.display !== 'none') {
+      detailsDiv.style.display = 'none';
+      window.__SELECTED_ALBUM = null;
+      return;
+    }
+
+    window.__SELECTED_ALBUM = albumName;
+    titleDiv.textContent = albumName + ' - ' + custom.artist;
+
+    // Built with DOM nodes and textContent, never innerHTML: track names are
+    // data and must not be parsed as markup.
+    function cell(tag, text, align) {
+      var el = document.createElement(tag);
+      el.textContent = text;
+      el.style.textAlign = align;
+      el.style.padding = '8px';
+      return el;
+    }
+    var table = document.createElement('table');
+    table.style.width = '100%';
+    table.style.borderCollapse = 'collapse';
+    table.style.marginTop = '10px';
+    var headRow = table.createTHead().insertRow();
+    headRow.style.borderBottom = '2px solid #1DB954';
+    headRow.appendChild(cell('th', 'Track', 'left'));
+    headRow.appendChild(cell('th', 'Play Count', 'right'));
+    var body = table.createTBody();
+    trackDetails.forEach(function (track, idx) {
+      var row = body.insertRow();
+      row.style.backgroundColor = idx % 2 === 0 ? 'rgba(29, 185, 84, 0.05)' : 'transparent';
+      row.appendChild(cell('td', track.track_name, 'left'));
+      row.appendChild(cell('td', track.play_count, 'right'));
+    });
+
+    tableDiv.replaceChildren(table);
+    detailsDiv.style.display = 'block';
+  },
+
+  // Genre sunburst tooltip.
+  genreSunburstTooltip: function () {
+    var custom = this.point.custom || {};
+    var artists = custom.top_artists
+      ? '<br/>Top Artists: ' + escapeHtml(custom.top_artists)
+      : '';
+    return escapeHtml(this.point.name) + '<br/>Tagged plays: ' + this.point.value + artists;
+  },
+
+  // Top Tracks bar. Point: {y, custom: {track, artist}}.
+  topTrackTooltip: function () {
+    var point = tooltipPoint(this);
+    var custom = pointCustom(point);
+    return tooltipLines([
+      ['Track', custom.track],
+      ['Artist', custom.artist],
+      ['Plays', formatNumber(point.y, undefined, 0)]
+    ]);
+  },
+
+  // Top Artists bar. Point: {y, custom: {artist, unique}}.
+  topArtistTooltip: function () {
+    var point = tooltipPoint(this);
+    var custom = pointCustom(point);
+    return tooltipLines([
+      ['Artist', custom.artist],
+      ['Unique Tracks', formatNumber(custom.unique)],
+      ['Plays', formatNumber(point.y, undefined, 0)]
+    ]);
+  },
+
+  // Top Albums bar. Point: {y, custom: {album, artist, mqpc}}.
+  topAlbumTooltip: function () {
+    var point = tooltipPoint(this);
+    var custom = pointCustom(point);
+    return tooltipLines([
+      ['Album', custom.album],
+      ['Artist', custom.artist],
+      ['Album Score', formatNumber(point.y, 1, '0.0')],
+      ['MQPC', formatNumber(custom.mqpc, 1)]
+    ]);
+  },
+
+  // Social Venn region. Point: {name, value, sets}.
+  vennTooltip: function () {
+    var point = tooltipPoint(this);
+    var options = point.options || {};
+    var name = point.name || options.name;
+    if (!name) {
+      var sets = point.sets || options.sets;
+      name = Array.isArray(sets) ? sets.join(' ∩ ') : '';
+    }
+    var value = formatNumber(point.value !== undefined ? point.value : options.value);
+    return '<b>' + escapeHtml(name) + '</b>' + (value === '' ? '' : ': ' + value);
+  },
+
+  // "Most-played song per day" tooltip.
+  dailyTopSongTooltip: function () {
+    var custom = this.point.custom || {};
+    return '<b>' + Highcharts.dateFormat('%Y-%m-%d', this.x) + '</b>'
+      + '<br/>Top song plays: ' + this.y
+      + '<br/>Top song(s): ' + escapeHtml(custom.top_songs || 'No plays')
+      + '<br/>All plays that day: ' + (custom.total || 0);
+  }
+};
+
+// Replace every {"__chartFn": name} marker in an options object, in place.
+// An unknown name is dropped (and logged) rather than passed to Highcharts.
+function resolveChartFunctions(obj) {
   if (!obj || typeof obj !== 'object') return obj;
 
-  function revive(value) {
-    if (typeof value === 'string') {
-      var s = value.trim();
-      var looksLikeFn = s.indexOf('function') === 0 || s.indexOf('() =>') === 0 || s.indexOf('(function') === 0;
-      if (looksLikeFn) {
-        // Skip revival if opt-in flag is not set to prevent XSS
-        if (!window.BSW_ENABLE_EVAL) {
-          return value;
-        }
-        try {
-          /* eslint no-new-func: 0 */
-          // Use Function constructor instead of eval to avoid global scope pollution
-          // Wrap in return statement to allow function expression parsing
-          // Example: new Function('return ' + s)()
-          return new Function('return (' + s + ')')();
-        } catch (e) {
-          return value;
-        }
+  function resolve(value) {
+    if (!value || typeof value !== 'object') return value;
+    if (!Array.isArray(value) && typeof value[CHART_FN_KEY] === 'string') {
+      var name = value[CHART_FN_KEY];
+      if (Object.prototype.hasOwnProperty.call(CHART_FUNCTIONS, name)) {
+        return CHART_FUNCTIONS[name];
       }
-    } else if (value && typeof value === 'object') {
-      return reviveFunctions(value);
+      console.error('Unknown chart function: ' + name);
+      return undefined;
     }
-    return value;
+    return resolveChartFunctions(value);
   }
 
   if (Array.isArray(obj)) {
     for (var i = 0; i < obj.length; i++) {
-      obj[i] = revive(obj[i]);
+      obj[i] = resolve(obj[i]);
     }
     return obj;
   }
-
-  var out = obj;
-  for (var k in out) {
-    if (!Object.prototype.hasOwnProperty.call(out, k)) continue;
-    out[k] = revive(out[k]);
+  for (var k in obj) {
+    if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    obj[k] = resolve(obj[k]);
   }
-  return out;
+  return obj;
+}
+
+// Lets the pure functions above be exercised under node; ignored by browsers.
+if (typeof module === 'object' && module.exports) {
+  module.exports = {
+    CHART_FUNCTIONS: CHART_FUNCTIONS,
+    escapeHtml: escapeHtml,
+    resolveChartFunctions: resolveChartFunctions
+  };
 }

@@ -13,7 +13,9 @@ from pathlib import Path
 
 import duckdb
 
-# Tables the schema is expected to provide. Kept in step with DDL.sql.
+# Tables and views the schema is expected to provide. Kept in step with
+# DDL.sql. The views count: every metric query reads plays through them, so a
+# database without them is as broken as one without fact_plays.
 EXPECTED_TABLES = (
     "dim_users",
     "dim_tracks",
@@ -26,6 +28,8 @@ EXPECTED_TABLES = (
     "map_genre",
     "genre_hierarchy",
     "artist_genres",
+    "v_primary_artist_per_track",
+    "v_plays_enriched",
 )
 
 
@@ -137,7 +141,14 @@ def collect_status(db_path: str | Path) -> StatusReport:
                 hint="No listening history. Run `slopify ingest-history`." if plays == 0 else None,
             )
         )
-        report.checks.append(Check(name="Tracks", value=f"{tracks:,}"))
+        # Enrichment is judged on the tracks someone actually played.
+        # `ingest-tracks-from-albums` also stores every unplayed sibling from
+        # the same albums, deliberately without ISRC or artists; counting
+        # those made a complete, freshly built database fail its own gate.
+        played = _scalar(con, "SELECT COUNT(DISTINCT track_id) FROM fact_plays")
+        report.checks.append(
+            Check(name="Tracks", value=f"{tracks:,} ({played:,} played)" if tracks else "0")
+        )
 
         if plays:
             span = con.execute("SELECT MIN(played_at), MAX(played_at) FROM fact_plays").fetchall()[
@@ -165,46 +176,37 @@ def collect_status(db_path: str | Path) -> StatusReport:
             )
         )
 
-        # Enrichment coverage. Each gap names the command that fills it.
-        for label, sql, hint in (
+        # Enrichment coverage of played tracks. Each gap names the command
+        # that fills it.
+        played_tracks = "FROM dim_tracks t WHERE EXISTS (SELECT 1 FROM fact_plays p WHERE p.track_id = t.track_id)"
+        for label, condition, hint in (
+            ("Played tracks missing duration", "t.duration_ms IS NULL", "ingest-track-metadata"),
+            ("Played tracks missing ISRC", "t.track_isrc IS NULL", "ingest-track-metadata"),
+            ("Played tracks missing album", "t.album_id IS NULL", "ingest-track-albums"),
             (
-                "Tracks missing duration",
-                "SELECT COUNT(*) FROM dim_tracks WHERE duration_ms IS NULL",
-                "slopify ingest-track-metadata",
-            ),
-            (
-                "Tracks missing ISRC",
-                "SELECT COUNT(*) FROM dim_tracks WHERE track_isrc IS NULL",
-                "slopify ingest-track-metadata",
-            ),
-            (
-                "Tracks missing album",
-                "SELECT COUNT(*) FROM dim_tracks WHERE album_id IS NULL",
-                "slopify ingest-track-albums",
-            ),
-            (
-                "Tracks missing primary artist",
-                "SELECT COUNT(*) FROM dim_tracks t WHERE NOT EXISTS ("
-                "  SELECT 1 FROM bridge_track_artists b"
-                "  WHERE b.track_id = t.track_id AND b.role = 'primary')",
-                "slopify ingest-track-artists",
+                "Played tracks missing primary artist",
+                "NOT EXISTS (SELECT 1 FROM bridge_track_artists b"
+                " WHERE b.track_id = t.track_id AND b.role = 'primary')",
+                "ingest-track-artists",
             ),
         ):
-            n = _scalar(con, sql)
-            pct = (n / tracks * 100) if tracks else 0.0
+            n = _scalar(con, f"SELECT COUNT(*) {played_tracks} AND {condition}")
+            pct = (n / played * 100) if played else 0.0
+            # Enrichment is incremental and some ids never resolve, so only a
+            # wholesale gap is worth flagging.
+            wholesale = bool(played) and pct > 50.0
             report.checks.append(
                 Check(
                     name=label,
                     value=f"{n:,} ({pct:.1f}%)",
-                    # Enrichment is incremental and some ids never resolve, so
-                    # only a wholesale gap is worth flagging.
-                    ok=not (tracks and pct > 50.0),
-                    hint=f"Run `{hint}`." if tracks and pct > 50.0 else None,
+                    ok=not wholesale,
+                    hint=f"Run `slopify {hint}`." if wholesale else None,
                 )
             )
 
         genres = _scalar(con, "SELECT COUNT(*) FROM dim_genres")
-        linked = _scalar(con, "SELECT COUNT(*) FROM artist_genres")
+        links = _scalar(con, "SELECT COUNT(*) FROM artist_genres")
+        linked = _scalar(con, "SELECT COUNT(DISTINCT artist_id) FROM artist_genres")
         evidence = _scalar(con, "SELECT COUNT(*) FROM tag_evidence")
         artists = _scalar(con, "SELECT COUNT(*) FROM dim_artists")
 
@@ -214,7 +216,7 @@ def collect_status(db_path: str | Path) -> StatusReport:
                 name="Genre taxonomy",
                 value=f"{genres:,} genres",
                 ok=genres > 0,
-                hint="No genres. Load the taxonomy, then `slopify link-artist-genres`."
+                hint="No genres. Run `slopify load-genre-taxonomy`, then `slopify link-artist-genres`."
                 if genres == 0
                 else None,
             )
@@ -232,7 +234,9 @@ def collect_status(db_path: str | Path) -> StatusReport:
         report.checks.append(
             Check(
                 name="Artists linked to genres",
-                value=f"{linked:,}",
+                # Artists, not (artist, genre) pairs: most artists have several
+                # genres, so the pair count overstated coverage severalfold.
+                value=f"{linked:,} of {artists:,} ({links:,} links)",
                 ok=linked > 0 or artists == 0,
                 hint="No links. Run `slopify link-artist-genres`."
                 if linked == 0 and artists

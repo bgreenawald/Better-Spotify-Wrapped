@@ -11,7 +11,8 @@ ci:
 
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.12.12
+    # Keep in step with the ruff version in uv.lock (what CI runs).
+    rev: v0.17.3
     hooks:
       - id: ruff
         name: ruff-lint
@@ -23,9 +24,11 @@ repos:
     hooks:
       - id: pytest
         name: pytest
-        entry: uv run python -m pytest tests/ -k "not test_app_starts"
+        entry: uv run python -m pytest tests/ -m "not e2e"
         language: system
         pass_filenames: false
         always_run: false
-        files: \.py$
+        # Python, plus the non-Python inputs the tests read: the schema, the
+        # genre taxonomy, dashboard assets, and the project/test config.
+        files: (\.py$|^DDL\.sql$|^genre_taxonomy_results\.json$|^dashboard/assets/.*\.(js|css)$|^pyproject\.toml$|^uv\.lock$)
         stages: [pre-commit]

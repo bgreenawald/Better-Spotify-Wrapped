@@ -1,6 +1,8 @@
 import pandas as pd
 from dash import html
 
+from src.metrics.utils import artist_key_series, recording_key_series
+
 MS_PER_HOUR: int = 1000 * 60 * 60
 
 
@@ -25,7 +27,7 @@ def format_stat(value: int | float) -> str:
 # averages in particular answer different questions and need saying apart.
 STAT_HELP: dict[str, str] = {
     "Total Listening Time": "Time actually played, summed over every counted play.",
-    "Unique Tracks": "Distinct track titles played.",
+    "Unique Tracks": "Distinct recordings played (one song across its releases counts once).",
     "Unique Artists": "Distinct primary artists played.",
     "Average per Day": "Listening time divided by every calendar day in the range.",
     "Average per Day Listened": "Listening time divided by the days with at least one play.",
@@ -58,8 +60,10 @@ def summarize_listening(filtered_df: pd.DataFrame) -> dict[str, str]:
     most_active_day = daily_ms.idxmax().strftime("%Y-%m-%d") if not daily_ms.empty else "—"
     return {
         "Total Listening Time": f"{format_stat(total_hours)} hours",
-        "Unique Tracks": format_stat(filtered_df["master_metadata_track_name"].nunique()),
-        "Unique Artists": format_stat(filtered_df["master_metadata_album_artist_name"].nunique()),
+        # Counted by identity, as the rankings below them are: distinct
+        # recordings and distinct artist ids, not distinct display names.
+        "Unique Tracks": format_stat(int(recording_key_series(filtered_df).nunique())),
+        "Unique Artists": format_stat(int(artist_key_series(filtered_df).nunique())),
         "Average per Day": f"{format_stat(avg_per_calendar_day)} hours",
         "Average per Day Listened": f"{format_stat(avg_per_active_day)} hours",
         "Days Listened": f"{format_stat(active_days)} of {format_stat(span_days)}",

@@ -1,19 +1,20 @@
 from __future__ import annotations
 
-import contextlib
+import heapq
+import itertools
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
 import pandas as pd
 
 from src.metrics.play_filter import PlayFilter, build_play_filter
-from src.metrics.utils import column_exists
+from src.metrics.utils import column_exists, recording_key_sql
 
 Mode = Literal["tracks", "artists", "genres"]
 
-# How many ranked items are considered per region when building disjoint
-# selections. These govern which items are excluded from less-specific regions.
+# The most items a region will ever list, per mode. A display bound only:
+# region membership and `totals` are exact and never depend on it.
 CONSIDER_LIMITS: dict[Mode, int] = {"tracks": 250, "artists": 100, "genres": 50}
 
 
@@ -28,6 +29,15 @@ class RegionItem:
     top_artists: list[str] | None = None
 
 
+@dataclass(frozen=True)
+class _GenreArtist:
+    """One artist's standing within a genre for one user."""
+
+    name: str
+    plays: int
+    rnk: int
+
+
 def _base_plays_sql(play_filter: PlayFilter) -> str:
     """The "WITH base AS (...)" prefix: the filtered plays, one row each.
 
@@ -37,8 +47,10 @@ def _base_plays_sql(play_filter: PlayFilter) -> str:
     Returns:
         The CTE prefix, to be followed by more CTEs or a SELECT.
     """
+    # MATERIALIZED: the query reads `base` twice (ranks and per-user totals)
+    # and the filter must not be re-evaluated for each reference.
     return (
-        "WITH base AS (\n"
+        "WITH base AS MATERIALIZED (\n"
         "  SELECT p.user_id, p.track_id, p.played_at\n"
         "  FROM fact_plays p\n"
         f"  {play_filter.joins}\n"
@@ -47,7 +59,14 @@ def _base_plays_sql(play_filter: PlayFilter) -> str:
     )
 
 
-def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool = False) -> str:
+def _ranks_sql(
+    mode: Mode,
+    *,
+    hide_parent_genres: bool = False,
+    has_isrc: bool = False,
+    has_genre_active: bool = True,
+    has_genre_level: bool = True,
+) -> str:
     """Return the CTEs for per-user counts and ranks, prefixed with a comma.
 
     Ranks are dense and share a value on a genuine tie. This matters because
@@ -57,10 +76,27 @@ def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool =
     rather than listening. Display order still breaks ties by name, but that
     happens when sorting rows, not when assigning the rank.
 
+    Genre mode also returns each genre's artists (`artist_id`, `artist_name`,
+    `artist_plays`, `artist_rnk`), one row per (user, genre, artist), and
+    leaves out genres deactivated in `dim_genres`.
+
     Must follow immediately after "WITH base AS (...)".
+
+    Args:
+        mode: Which entity is ranked.
+        hide_parent_genres: In genre mode, drop level-0 genres.
+        has_isrc: Whether `dim_tracks.track_isrc` exists to key recordings by.
+        has_genre_active: Whether `dim_genres.active` exists (a reduced
+            schema may lack it; every genre then counts as active).
+        has_genre_level: Whether `dim_genres.level` exists.
+
+    Returns:
+        The CTEs, ending with `ranks`.
     """
-    track_entity_id = (
-        "COALESCE(NULLIF(TRIM(t.track_isrc), ''), t.track_id)" if has_isrc else "t.track_id"
+    # The shared recording key, so Social agrees with Wrapped and Trends on
+    # what one song is (ISRC compared without case or hyphens).
+    track_entity_id = recording_key_sql(
+        track_id="t.track_id", isrc="t.track_isrc" if has_isrc else None
     )
     if mode == "tracks":
         return "".join(
@@ -87,19 +123,20 @@ def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool =
                 ")\n",
             ]
         )
+    # Both remaining modes take the artist from v_primary_artist_per_track, not
+    # the raw bridge. The bridge's key is (track_id, artist_id, role), so a
+    # track may carry two 'primary' rows; joining it directly counted every
+    # play of such a track once per row, while the play filter (which joins
+    # the view) judged exclusions against only one of them.
     if mode == "artists":
         return "".join(
             [
                 ",\n",
-                "track_primary AS (\n",
-                "  SELECT b.user_id, b.track_id, a.artist_id, ar.artist_name\n",
-                "  FROM base b\n",
-                "  JOIN bridge_track_artists a ON a.track_id = b.track_id AND a.role = 'primary'\n",
-                "  JOIN dim_artists ar ON ar.artist_id = a.artist_id\n",
-                "),\n",
                 "counts AS (\n",
-                "  SELECT user_id, artist_id AS entity_id, artist_name AS entity_name, COUNT(*) AS play_count\n",
-                "  FROM track_primary\n",
+                "  SELECT b.user_id, pa.artist_id AS entity_id, pa.artist_name AS entity_name,\n",
+                "         COUNT(*) AS play_count\n",
+                "  FROM base b\n",
+                "  JOIN v_primary_artist_per_track pa ON pa.track_id = b.track_id\n",
                 "  GROUP BY 1,2,3\n",
                 "),\n",
                 "ranks AS (\n",
@@ -109,36 +146,119 @@ def _ranks_sql(mode: Mode, *, hide_parent_genres: bool = False, has_isrc: bool =
                 ")\n",
             ]
         )
-    # genres
-    cond = " AND COALESCE(dg.level, 1) <> 0" if hide_parent_genres else ""
+    # genres: one row per (user, genre, artist). A play has exactly one primary
+    # artist, so a genre's plays are the sum over its artists; carrying the
+    # artist grain here is what lets one query serve both the genre ranks and
+    # each region's top artists.
+    conds = ""
+    if has_genre_active:
+        conds += " AND COALESCE(dg.active, TRUE)"
+    if hide_parent_genres and has_genre_level:
+        conds += " AND COALESCE(dg.level, 1) <> 0"
     return "".join(
         [
             ",\n",
-            "track_primary AS (\n",
-            "  SELECT b.user_id, b.track_id, a.artist_id\n",
+            "genre_artist AS (\n",
+            "  SELECT b.user_id, dg.genre_id AS entity_id, dg.name AS entity_name,\n",
+            "         pa.artist_id, pa.artist_name, COUNT(*) AS artist_plays\n",
             "  FROM base b\n",
-            "  JOIN bridge_track_artists a ON a.track_id = b.track_id AND a.role = 'primary'\n",
-            "),\n",
-            "artist_genre AS (\n",
-            "  SELECT tp.user_id, g.genre_id AS entity_id, dg.name AS entity_name\n",
-            "  FROM track_primary tp\n",
-            "  JOIN artist_genres g ON g.artist_id = tp.artist_id\n",
-            "  JOIN dim_genres dg ON dg.genre_id = g.genre_id",
-            cond,
-            "\n",
+            "  JOIN v_primary_artist_per_track pa ON pa.track_id = b.track_id\n",
+            "  JOIN artist_genres g ON g.artist_id = pa.artist_id\n",
+            f"  JOIN dim_genres dg ON dg.genre_id = g.genre_id{conds}\n",
+            "  GROUP BY 1,2,3,4,5\n",
             "),\n",
             "counts AS (\n",
-            "  SELECT user_id, entity_id, entity_name, COUNT(*) AS play_count\n",
-            "  FROM artist_genre\n",
-            "  GROUP BY 1,2,3\n",
+            "  SELECT *,\n",
+            "         SUM(artist_plays) OVER (PARTITION BY user_id, entity_id) AS play_count,\n",
+            "         DENSE_RANK() OVER (\n",
+            "           PARTITION BY user_id, entity_id ORDER BY artist_plays DESC\n",
+            "         ) AS artist_rnk\n",
+            "  FROM genre_artist\n",
             "),\n",
             "ranks AS (\n",
             "  SELECT user_id, entity_id, entity_name, play_count,\n",
-            "         DENSE_RANK() OVER (PARTITION BY user_id ORDER BY play_count DESC) AS rnk\n",
+            "         DENSE_RANK() OVER (PARTITION BY user_id ORDER BY play_count DESC) AS rnk,\n",
+            "         artist_id, artist_name, artist_plays, artist_rnk\n",
             "  FROM counts\n",
             ")\n",
         ]
     )
+
+
+def _social_sql(base: str, ranks: str, mode: Mode) -> str:
+    """One statement returning the ranked entities and each user's play total.
+
+    `base` is materialized and read twice here, so the filtered plays are
+    scanned once per call. Rows with a NULL `entity_id` are the per-user
+    totals (`play_count` holds the total); the artist columns are NULL
+    outside genre mode.
+    """
+    artist_cols = (
+        "artist_id, artist_name, artist_plays, artist_rnk"
+        if mode == "genres"
+        else "NULL AS artist_id, NULL AS artist_name, NULL AS artist_plays, NULL AS artist_rnk"
+    )
+    return (
+        base
+        + ranks
+        + f"SELECT user_id, entity_id, entity_name, play_count, rnk, {artist_cols} FROM ranks\n"
+        + "UNION ALL\n"
+        + "SELECT user_id, NULL, NULL, COUNT(*), NULL, NULL, NULL, NULL, NULL\n"
+        + "FROM base GROUP BY user_id;"
+    )
+
+
+def _user_labels(con: Any, users: list[str]) -> dict[str, str]:
+    """Display name per user id, falling back to the id itself."""
+    labels = {str(u): str(u) for u in users}
+    # A reduced schema (tests, a bare connection) may have no dim_users.
+    if not column_exists(con, "dim_users", "display_name"):
+        return labels
+    rows = con.execute(
+        "SELECT user_id, COALESCE(display_name, user_id) FROM dim_users "
+        f"WHERE user_id IN ({', '.join('?' for _ in users)})",
+        [str(u) for u in users],
+    ).fetchall()
+    labels.update({str(user_id): str(label) for user_id, label in rows})
+    return labels
+
+
+def _region_key(required: tuple[str, ...]) -> str:
+    """ "U_only" for one user, the ids joined by "_" for an intersection."""
+    return f"{required[0]}_only" if len(required) == 1 else "_".join(required)
+
+
+def _top_artists_for_genre(
+    genre_artists: dict[tuple[str, str], dict[str, _GenreArtist]],
+    genre_id: str,
+    required: tuple[str, ...],
+    top_n: int = 2,
+) -> list[str]:
+    """The artists that best represent a genre for the region's users.
+
+    For one user, their most-played artists in the genre. For several, the
+    artists every one of them played, by mean per-user rank; when they share
+    none, the most-played artists across them.
+    """
+    per_user = [genre_artists.get((u, genre_id), {}) for u in required]
+    if len(per_user) == 1:
+        ranked = sorted(per_user[0].values(), key=lambda a: (a.rnk, a.name))
+        return [a.name for a in ranked[:top_n]]
+    common = set.intersection(*(set(artists) for artists in per_user))
+    if common:
+        by_rank = sorted(
+            (sum(artists[aid].rnk for artists in per_user) / len(per_user), per_user[0][aid].name)
+            for aid in common
+        )
+        return [name for _, name in by_rank[:top_n]]
+    plays: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for artists in per_user:
+        for aid, artist in artists.items():
+            plays[aid] = plays.get(aid, 0) + artist.plays
+            names[aid] = artist.name
+    by_plays = sorted(plays, key=lambda aid: (-plays[aid], names[aid]))
+    return [names[aid] for aid in by_plays[:top_n]]
 
 
 def compute_social_regions(
@@ -157,12 +277,42 @@ def compute_social_regions(
     hide_parent_genres: bool = False,
     limit_per_region: int = 10,
 ) -> dict:
-    """Compute Venn regions for 2–3 users with per-user ranks and joint ranks.
+    """Compute Venn regions for 2-3 users with per-user ranks and joint ranks.
 
-    Returns a dict with keys: users, mode, regions -> mapping of region_key to data.
-    Region keys for 2 users: "U1_only", "U2_only", "U1_U2". For 3 users, adds
-    "U1_only", "U2_only", "U3_only", "U1_U2", "U1_U3", "U2_U3", "U1_U2_U3".
-    Keys include the actual user_id values in order.
+    The regions partition the entities any selected user played: an entity is
+    in exactly one region, the one naming precisely the users who played it.
+    `regions[key]` lists that region's best-ranked members and `totals[key]`
+    is its full size, so the two always describe the same set.
+
+    Region keys use the user ids in the order given. For 2 users: "U1_U2",
+    "U1_only", "U2_only". For 3 users: "U1_U2_U3", "U1_U2", "U1_U3", "U2_U3",
+    "U1_only", "U2_only", "U3_only".
+
+    Args:
+        con: DuckDB connection.
+        users: Two or three distinct user ids.
+        start: Inclusive lower date bound, or None.
+        end: Inclusive upper date bound, or None.
+        mode: Which entity to compare: tracks, artists or genres.
+        exclude_december: Drop December plays.
+        remove_incognito: Drop private-session plays.
+        excluded_tracks: Track names to drop.
+        excluded_artists: Primary-artist names to drop.
+        excluded_albums: Album names to drop.
+        excluded_genres: Genre names to drop.
+        hide_parent_genres: In genre mode, leave out level-0 genres.
+        limit_per_region: Most items listed per region (also bounded by
+            `CONSIDER_LIMITS[mode]`). Does not affect `totals`.
+
+    Returns:
+        A dict with `users`, `mode`, `regions` (region key -> list of item
+        dicts shaped like `RegionItem`, ordered by joint rank then name),
+        `totals` (region key -> uncapped region size), `user_counts` (user id
+        -> filtered plays, 0 for a user with none) and `user_labels`. When no
+        selected user has any ranked entity, `regions` and `totals` are empty.
+
+    Raises:
+        ValueError: If `users` is not 2 or 3 distinct ids.
     """
     if not users or len(users) < 2 or len(users) > 3:
         raise ValueError("users must contain 2 or 3 user ids")
@@ -182,38 +332,56 @@ def compute_social_regions(
         excluded_genres=list(excluded_genres or []),
         join_albums=False,
     )
-    base = _base_plays_sql(play_filter)
-    params = play_filter.params
-
-    # Resolve display names for selected users
-    try:
-        labels_df = con.execute(
-            "SELECT user_id, COALESCE(display_name, user_id) AS label FROM dim_users "
-            f"WHERE user_id IN ({', '.join('?' for _ in users)})",
-            list(users),
-        ).df()
-        user_labels = {str(u): str(u) for u in users}
-        user_labels.update(
-            {str(r.user_id): str(r.label) for r in labels_df.itertuples(index=False)}
-        )
-    except Exception:
-        user_labels = {str(u): str(u) for u in users}
-
     ranks = _ranks_sql(
         mode,
         hide_parent_genres=hide_parent_genres,
         has_isrc=column_exists(con, "dim_tracks", "track_isrc"),
+        has_genre_active=mode == "genres" and column_exists(con, "dim_genres", "active"),
+        has_genre_level=mode == "genres" and column_exists(con, "dim_genres", "level"),
     )
+    rows = con.execute(
+        _social_sql(_base_plays_sql(play_filter), ranks, mode), play_filter.params
+    ).fetchall()
 
-    # Per-user play counts in the filtered base
-    counts_sql = base + "SELECT user_id, COUNT(*) AS plays FROM base GROUP BY 1;"
-    user_counts_df = con.execute(counts_sql, params).df()
-    user_counts = {str(r.user_id): int(r.plays) for r in user_counts_df.itertuples(index=False)}
+    # Index the rows once. Everything below is dict and set lookups, so the
+    # cost is linear in the rows rather than (items listed) x (rows).
+    user_ids = [str(u) for u in users]
+    # Seeded with 0 so a user with no plays in range is reported, not absent.
+    user_counts: dict[str, int] = dict.fromkeys(user_ids, 0)
+    # user -> entity -> (rank, plays)
+    per_user: dict[str, dict[str, tuple[int, int]]] = {u: {} for u in user_ids}
+    # entity -> title -> plays under that title, across users
+    name_plays: dict[str, dict[str, int]] = {}
+    # (user, genre) -> artist -> that artist's standing in the genre
+    genre_artists: dict[tuple[str, str], dict[str, _GenreArtist]] = {}
+    for (
+        user_id,
+        entity_id,
+        entity_name,
+        play_count,
+        rnk,
+        artist_id,
+        artist_name,
+        artist_plays,
+        artist_rnk,
+    ) in rows:
+        user = str(user_id)
+        if entity_id is None:
+            user_counts[user] = int(play_count)
+            continue
+        entity = str(entity_id)
+        if entity not in per_user[user]:
+            per_user[user][entity] = (int(rnk), int(play_count))
+            titles = name_plays.setdefault(entity, {})
+            title = "" if entity_name is None else str(entity_name)
+            titles[title] = titles.get(title, 0) + int(play_count)
+        if artist_id is not None:
+            genre_artists.setdefault((user, entity), {})[str(artist_id)] = _GenreArtist(
+                name=str(artist_name), plays=int(artist_plays), rnk=int(artist_rnk)
+            )
 
-    sql = base + ranks + "SELECT user_id, entity_id, entity_name, play_count, rnk FROM ranks;"
-
-    df = con.execute(sql, params).df()
-    if df.empty:
+    user_labels = _user_labels(con, users)
+    if not name_plays:
         return {
             "users": users,
             "mode": mode,
@@ -223,287 +391,61 @@ def compute_social_regions(
             "user_labels": user_labels,
         }
 
-    # Build per-user rankings and sets
-    per_user = {u: df[df.user_id == u].sort_values(["rnk", "entity_name"]) for u in users}
-
-    # Build per-user entity sets for strict Venn totals
-    entity_sets: dict[str, set[str]] = {
-        u: set(per_user[u]["entity_id"].astype(str).unique().tolist()) for u in users
+    # One display name per entity across all users. The name is chosen per
+    # user in SQL, so two users who played one recording under different
+    # titles (the single and the remastered album cut share an ISRC) carry
+    # different names for the same entity. The most-played title wins, ties
+    # broken alphabetically.
+    names = {
+        entity: min(titles, key=lambda title: (-titles[title], title))
+        for entity, titles in name_plays.items()
     }
+    entity_sets = {u: set(per_user[u]) for u in user_ids}
+    # CONSIDER_LIMITS bounds the list length only. It used to decide which
+    # shared items were removed from the "only" regions too, which is how a
+    # shared item ranked past the limit ended up listed as exclusive.
+    shown = max(0, min(int(limit_per_region), CONSIDER_LIMITS[mode]))
 
-    # Helper to collect items for a set of users
-    def _region_entities(required: tuple[str, ...], excluded: tuple[str, ...]) -> pd.DataFrame:
-        req_sets = []
-        for u in required:
-            req_sets.append(set(per_user[u]["entity_id"].unique().tolist()))
-        if not req_sets:
-            return pd.DataFrame(columns=df.columns)
-        entities = set.intersection(*req_sets)
-        for u in excluded:
-            entities -= set(per_user[u]["entity_id"].unique().tolist())
-        if not entities:
-            return pd.DataFrame(columns=df.columns)
-        subset = df[df["entity_id"].isin(list(entities)) & df["user_id"].isin(list(required))]
-        # Compute joint rank
-        agg = (
-            subset.groupby(["entity_id", "entity_name"], as_index=False)
-            .agg(joint_rank=("rnk", "mean"))
-            .sort_values(["joint_rank", "entity_name"])
-        )
-        return agg
-
-    regions: dict[str, list[RegionItem]] = {}
+    regions: dict[str, list[dict]] = {}
+    # Totals are the true Venn region sizes and are deliberately NOT capped:
+    # the cap governs how many items are listed, not how many exist.
     totals: dict[str, int] = {}
-
-    # For genres, pre-compute per-user per-genre artist ranks to surface top artists per region
-    genre_artist_ranks: pd.DataFrame | None = None
-    if mode == "genres":
-        gar_sql = (
-            base
-            + """
-            ,
-            track_primary AS (
-              SELECT b.user_id, b.track_id, a.artist_id
-              FROM base b
-              JOIN bridge_track_artists a ON a.track_id = b.track_id AND a.role = 'primary'
-            ),
-            genre_artist AS (
-              SELECT tp.user_id,
-                     g.genre_id,
-                     ar.artist_id,
-                     ar.artist_name,
-                     COUNT(*) AS play_count
-              FROM track_primary tp
-              JOIN artist_genres ag ON ag.artist_id = tp.artist_id
-              JOIN dim_genres g ON g.genre_id = ag.genre_id
-              JOIN dim_artists ar ON ar.artist_id = tp.artist_id
-              GROUP BY 1,2,3,4
-            ),
-            ranked AS (
-              SELECT user_id, genre_id, artist_id, artist_name, play_count,
-                     DENSE_RANK() OVER (PARTITION BY user_id, genre_id ORDER BY play_count DESC) AS rnk
-              FROM genre_artist
+    # Most specific region first: the full intersection, then pairs, then
+    # each user alone. Every region is the strict one -- played by all of
+    # `required` and by none of the others -- so the regions are disjoint and
+    # each list is drawn from exactly the set its total counts.
+    for size in range(len(user_ids), 0, -1):
+        for required in itertools.combinations(user_ids, size):
+            members = set.intersection(*(entity_sets[u] for u in required)).difference(
+                *(entity_sets[u] for u in user_ids if u not in required)
             )
-            SELECT user_id, genre_id, artist_id, artist_name, play_count, rnk FROM ranked
-            ;
-            """
-        )
-        with contextlib.suppress(Exception):
-            genre_artist_ranks = con.execute(gar_sql, params).df()
-
-        def _top_artists_for_genre(
-            genre_id: str, req_users: tuple[str, ...], top_n: int = 2
-        ) -> list[str]:
-            if genre_artist_ranks is None or genre_artist_ranks.empty:
-                return []
-            g = genre_artist_ranks
-            sub = g[
-                (g["genre_id"].astype(str) == str(genre_id)) & (g["user_id"].isin(list(req_users)))
-            ].copy()
-            if sub.empty:
-                return []
-            if len(req_users) == 1:
-                u = req_users[0]
-                subu = sub[sub["user_id"] == u].sort_values(["rnk", "artist_name"]).head(top_n)
-                return subu["artist_name"].astype(str).tolist()
-            # Multi-user: prefer artists present for all required users, sorted by average rank
-            present_by_user = {
-                u: set(sub[sub["user_id"] == u]["artist_id"].astype(str)) for u in req_users
-            }
-            common = set.intersection(*present_by_user.values()) if present_by_user else set()
-            if common:
-                cand = sub[sub["artist_id"].astype(str).isin(common)]
-                avg_rank = (
-                    cand.groupby(["artist_id", "artist_name"], as_index=False)["rnk"]
-                    .mean()
-                    .rename(columns={"rnk": "avg_rnk"})
-                )
-                nunique = cand.groupby(["artist_id"]).agg(n=("user_id", "nunique")).reset_index()
-                avg_rank = avg_rank.merge(nunique, on="artist_id")
-                avg_rank = avg_rank[avg_rank["n"] == len(req_users)]
-                out = avg_rank.sort_values(["avg_rnk", "artist_name"]).head(top_n)
-                return out["artist_name"].astype(str).tolist()
-            # Fallback: top by total plays across required users within the genre
-            plays = sub.groupby(["artist_id", "artist_name"], as_index=False)["play_count"].sum()
-            out = plays.sort_values(["play_count", "artist_name"], ascending=[False, True]).head(
-                top_n
+            key = _region_key(required)
+            totals[key] = len(members)
+            # Rank every member (cheap), but build items only for those shown.
+            best = heapq.nsmallest(
+                shown,
+                (
+                    (sum(per_user[u][entity][0] for u in required) / size, names[entity], entity)
+                    for entity in members
+                ),
             )
-            return out["artist_name"].astype(str).tolist()
-
-    # Build region keys using actual user ids for clarity
-    consider_k_mode = CONSIDER_LIMITS[mode]
-    if len(users) == 2:
-        u1, u2 = users
-        # Strict Venn totals using sets
-        s1, s2 = entity_sets[u1], entity_sets[u2]
-        totals[f"{u1}_{u2}"] = len(s1 & s2)
-        totals[f"{u1}_only"] = len(s1 - s2)
-        totals[f"{u2}_only"] = len(s2 - s1)
-
-        # Intersection: take top-K considered for exclusion/region population
-        inter = _region_entities((u1, u2), ())
-        inter_considered = inter.head(consider_k_mode)
-        selected_intersection_ids = set(inter_considered["entity_id"].astype(str))
-        items: list[RegionItem] = []
-        for row in inter_considered.itertuples(index=False):
-            eid = str(row.entity_id)
-            nm = str(row.entity_name)
-            # gather counts/ranks per user
-            ranks_counts: dict[str, tuple[int, int]] = {}
-            for u in (u1, u2):
-                r = per_user[u]
-                rr = r[r.entity_id == row.entity_id].sort_values(["rnk", "entity_name"]).iloc[0]
-                ranks_counts[u] = (int(rr.rnk), int(rr.play_count))
-            top_art = None
-            if mode == "genres":
-                with contextlib.suppress(Exception):
-                    top_art = _top_artists_for_genre(eid, (u1, u2))
-            items.append(
-                RegionItem(
-                    id=eid,
-                    name=nm,
-                    joint_rank=float(row.joint_rank),
-                    ranks={k: v[0] for k, v in ranks_counts.items()},
-                    counts={k: v[1] for k, v in ranks_counts.items()},
-                    top_artists=top_art,
-                )
-            )
-        regions[f"{u1}_{u2}"] = [item.__dict__ for item in items]
-
-        # Non-intersections: per-user ranks excluding only the considered intersection picks
-        for u in (u1, u2):
-            ru = per_user[u]
-            ru_exclusive = ru[~ru.entity_id.astype(str).isin(selected_intersection_ids)]
-            ru_sorted = ru_exclusive.sort_values(["rnk", "entity_name"]).head(limit_per_region)
-            u_items: list[RegionItem] = []
-            for rr in ru_sorted.itertuples(index=False):
-                u_items.append(
+            regions[key] = [
+                asdict(
                     RegionItem(
-                        id=str(rr.entity_id),
-                        name=str(rr.entity_name),
-                        joint_rank=float(rr.rnk),
-                        ranks={u: int(rr.rnk)},
-                        counts={u: int(rr.play_count)},
+                        id=entity,
+                        name=name,
+                        joint_rank=float(joint_rank),
+                        ranks={u: per_user[u][entity][0] for u in required},
+                        counts={u: per_user[u][entity][1] for u in required},
                         top_artists=(
-                            _top_artists_for_genre(str(rr.entity_id), (u,))
+                            _top_artists_for_genre(genre_artists, entity, required)
                             if mode == "genres"
                             else None
                         ),
                     )
                 )
-            regions[f"{u}_only"] = [ri.__dict__ for ri in u_items]
-    else:
-        u1, u2, u3 = users
-        # Strict Venn totals using sets
-        s1, s2, s3 = entity_sets[u1], entity_sets[u2], entity_sets[u3]
-        totals[f"{u1}_{u2}_{u3}"] = len(s1 & s2 & s3)
-        totals[f"{u1}_{u2}"] = len((s1 & s2) - s3)
-        totals[f"{u1}_{u3}"] = len((s1 & s3) - s2)
-        totals[f"{u2}_{u3}"] = len((s2 & s3) - s1)
-        totals[f"{u1}_only"] = len(s1 - s2 - s3)
-        totals[f"{u2}_only"] = len(s2 - s1 - s3)
-        totals[f"{u3}_only"] = len(s3 - s1 - s2)
-
-        # 3-way intersection: take top-K considered for exclusion/region population
-        inter3 = _region_entities((u1, u2, u3), ())
-        inter3_considered = inter3.head(consider_k_mode)
-        selected_3way_ids = set(inter3_considered["entity_id"].astype(str))
-        items3 = []
-        for row in inter3_considered.itertuples(index=False):
-            ranks_counts: dict[str, tuple[int, int]] = {}
-            for u in (u1, u2, u3):
-                r = per_user[u]
-                rr = r[r.entity_id == row.entity_id].sort_values(["rnk", "entity_name"]).iloc[0]
-                ranks_counts[u] = (int(rr.rnk), int(rr.play_count))
-            items3.append(
-                RegionItem(
-                    id=str(row.entity_id),
-                    name=str(row.entity_name),
-                    joint_rank=float(row.joint_rank),
-                    ranks={k: v[0] for k, v in ranks_counts.items()},
-                    counts={k: v[1] for k, v in ranks_counts.items()},
-                    top_artists=(
-                        _top_artists_for_genre(str(row.entity_id), (u1, u2, u3))
-                        if mode == "genres"
-                        else None
-                    ),
-                ).__dict__
-            )
-        regions[f"{u1}_{u2}_{u3}"] = items3
-
-        # Exactly-two intersections
-        pairs: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
-            ((u1, u2), (u3,)),
-            ((u1, u3), (u2,)),
-            ((u2, u3), (u1,)),
-        ]
-        # Track which entity_ids have been selected (considered) for each user via pair/3-way
-        selected_pair_ids_by_user: dict[str, set[str]] = {u1: set(), u2: set(), u3: set()}
-        for req, exc in pairs:
-            dfp = _region_entities(req, exc)
-            # Consider top-K for this pair (exact intersection), independent of 3-way list
-            dfp_considered = dfp.head(consider_k_mode)
-            items_pair = []
-            for row in dfp_considered.itertuples(index=False):
-                ranks_counts: dict[str, tuple[int, int]] = {}
-                for u in req:
-                    r = per_user[u]
-                    rr = r[r.entity_id == row.entity_id].sort_values(["rnk", "entity_name"]).iloc[0]
-                    ranks_counts[u] = (int(rr.rnk), int(rr.play_count))
-                items_pair.append(
-                    RegionItem(
-                        id=str(row.entity_id),
-                        name=str(row.entity_name),
-                        joint_rank=float(row.joint_rank),
-                        ranks={k: v[0] for k, v in ranks_counts.items()},
-                        counts={k: v[1] for k, v in ranks_counts.items()},
-                        top_artists=(
-                            _top_artists_for_genre(str(row.entity_id), tuple(req))
-                            if mode == "genres"
-                            else None
-                        ),
-                    ).__dict__
-                )
-                # Record selections for users in this pair
-                for u in req:
-                    selected_pair_ids_by_user[u].add(str(row.entity_id))
-            regions["_".join(req)] = items_pair
-
-        # Non-intersections per user: ranks excluding any entity selected
-        # in the 3-way intersection or in any pair (considered lists) that includes the user.
-        for u in (u1, u2, u3):
-            ru = per_user[u]
-            to_exclude = set(selected_3way_ids) | selected_pair_ids_by_user[u]
-            ru_excl = ru[~ru["entity_id"].astype(str).isin(to_exclude)]
-            ru_sorted = ru_excl.sort_values(["rnk", "entity_name"]).head(limit_per_region)
-            u_items: list[RegionItem] = []
-            for rr in ru_sorted.itertuples(index=False):
-                u_items.append(
-                    RegionItem(
-                        id=str(rr.entity_id),
-                        name=str(rr.entity_name),
-                        joint_rank=float(rr.rnk),
-                        ranks={u: int(rr.rnk)},
-                        counts={u: int(rr.play_count)},
-                        top_artists=(
-                            _top_artists_for_genre(str(rr.entity_id), (u,))
-                            if mode == "genres"
-                            else None
-                        ),
-                    )
-                )
-            regions[f"{u}_only"] = [ri.__dict__ for ri in u_items]
-
-    # Ensure each region list contains at most limit_per_region items for display
-    for k, v in list(regions.items()):
-        if isinstance(v, list) and len(v) > limit_per_region:
-            regions[k] = v[:limit_per_region]
-
-    # Totals are the true Venn region sizes and are deliberately NOT capped.
-    # They were previously clamped to CONSIDER_LIMITS, so a pair sharing 6,781
-    # recordings displayed 250 -- the cap governs how many items are ranked and
-    # listed, which is a display concern, not how many exist.
-    totals = {k: int(v) for k, v in totals.items()}
+                for joint_rank, name, entity in best
+            ]
 
     return {
         "users": users,

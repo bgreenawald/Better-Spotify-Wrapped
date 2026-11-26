@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +14,22 @@ import pandas as pd
 # shape and would arrive as mostly-null rows.
 AUDIO_GLOB = "*.json"
 VIDEO_PREFIX = "streaming_history_video"
+
+# Names Spotify gives extended streaming history ("endsong_N.json" in older
+# exports). A file with one of these names must parse; a problem in it is an
+# error. Any other .json in the folder (Userdata.json, YourLibrary.json,
+# Playlist1.json, ...) is read only if its content looks like history, and is
+# otherwise skipped with a warning instead of aborting the ingest.
+HISTORY_NAME = re.compile(r"^(streaming_history_audio|endsong)", re.IGNORECASE)
+
+
+def _looks_like_history(records: object) -> bool:
+    """Whether parsed JSON is a list of extended-history play records."""
+    if not isinstance(records, list):
+        return False
+    rows = [r for r in records if isinstance(r, dict)]
+    return bool(rows) and all("ts" in r and "spotify_track_uri" in r for r in rows[:50])
+
 
 # Columns the ingest depends on. Guaranteeing them means an empty or filtered
 # directory yields an empty frame with a usable shape rather than no columns.
@@ -50,7 +67,9 @@ def load_spotify_history(directory: str) -> pd.DataFrame:
 
     Raises:
         FileNotFoundError: If `directory` does not exist or is not a directory.
-        ValueError: If a file does not contain a JSON list of records.
+        ValueError: If a streaming-history file is not valid JSON or does not
+            contain a JSON list of records. Other JSON files in the folder
+            are skipped with a warning.
     """
     data_dir = Path(directory)
     if not data_dir.is_dir():
@@ -78,14 +97,21 @@ def load_spotify_history(directory: str) -> pd.DataFrame:
 
     all_records: list[dict] = []
     for file_path in files:
+        named_history = bool(HISTORY_NAME.match(file_path.name))
         try:
             with file_path.open("r", encoding="utf-8") as fp:
                 records = json.load(fp)
-        except json.JSONDecodeError as e:
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            if not named_history:
+                logging.warning("Skipping %s: not a streaming-history file", file_path.name)
+                continue
             # Name the file: "Expecting value: line 1 column 1" alone is
             # useless when an export holds dozens of them.
             raise ValueError(f"{file_path.name} is not valid JSON: {e}") from e
 
+        if not named_history and not _looks_like_history(records):
+            logging.warning("Skipping %s: not a streaming-history file", file_path.name)
+            continue
         if not isinstance(records, list):
             raise ValueError(
                 f"{file_path.name} does not contain a JSON list of records "
@@ -93,6 +119,10 @@ def load_spotify_history(directory: str) -> pd.DataFrame:
             )
         all_records.extend(r for r in records if isinstance(r, dict))
         logging.info("Read %d record(s) from %s", len(records), file_path.name)
+
+    if not all_records:
+        logging.warning("No listening-history records found in %s", data_dir)
+        return pd.DataFrame({c: pd.Series(dtype="object") for c in EXPECTED_COLUMNS})
 
     df = pd.DataFrame(all_records)
     for column in EXPECTED_COLUMNS:
